@@ -1,7 +1,7 @@
 import { scoutSeason } from './scout-data.js?v=1.16';
-import { roster } from './roster.js?v=1.17';
-import { positionLevel, squadStatistics } from './engine.js?v=1.17';
-import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.17';
+import { roster } from './roster.js?v=1.18';
+import { positionLevel, squadStatistics } from './engine.js?v=1.18';
+import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.18';
 
 const groups=[
   ['Goleiros',['GOL']],
@@ -34,7 +34,7 @@ export const traitIcons=traits=>traits.length?'<span class="trait-icons" aria-la
   (traits.length>2?'<small aria-hidden="true">+'+(traits.length-2)+'</small>':'')+'</span>':'';
 
 function playerDialog(player,profile,stats,legacyRounds,escapeText){
-  const {age,height,foot,nationality,marketValue,valueDate,contractEnd,source,traits,note,status,scout}=profile;
+  const {age,height,foot,nationality,marketValue,valueDate,contractEnd,source,traits,note,status,scout,assessment}=profile;
   const rows=entries=>entries.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+
     escapeText(value??unknown)+'</dd></div>').join('');
   const valuation=marketValue?euro.format(marketValue):null;
@@ -45,6 +45,15 @@ function playerDialog(player,profile,stats,legacyRounds,escapeText){
     scout.stats[key]==null?[]:[[label,numbers.format(scout.stats[key])+(key==='aerialRate'?'%':'')]]):[];
   const scoutText=scout&&Object.keys(scout.blocks).length?'Overall revisado com o scout da competição.':
     'Amostra disponível insuficiente para recalcular o overall nesta revisão.';
+  const traitEvidence=traits.map(key=>{
+    const url=assessment.sources[key]||(assessment.sourceId?'https://www.fotmob.com/pt-BR/players/'+assessment.sourceId:null);
+    return '<li><strong>'+strengths[key][0]+' '+strengths[key][1]+'</strong><br><small>'+
+      escapeText(assessment.confirmed[key])+(url?' · <a href="'+escapeText(url)+'" target="_blank" rel="noopener noreferrer">Fonte</a>':'')+'</small></li>';
+  }).join('');
+  const limit=assessment?.eligible||0;
+  const evaluated=assessment?.checked.length||0;
+  const auditText=evaluated?'Amostra suficiente para '+evaluated+' de '+limit+
+    ' atributos. Os demais seguem em avaliação.':'Amostra insuficiente para confirmar pontos fortes neste recorte.';
   return '<dialog class="game-modal squad-modal" aria-labelledby="player-heading">'+
     '<h2 id="player-heading" tabindex="-1" autofocus>'+escapeText(player.name)+' '+stars(profile.stars)+'</h2>'+
     '<div class="squad-modal-body" tabindex="0"><p class="squad-positions">'+player.roles.map(role=>role+' · '+positionLevel(player,role)).join(' / ')+'</p>'+
@@ -54,8 +63,9 @@ function playerDialog(player,profile,stats,legacyRounds,escapeText){
     ['Valor de mercado',valuation],['Fim de contrato',day(contractEnd)],['Situação no clube',status]])+'<div><dt>Nacionalidade</dt><dd>'+flag(nationality)+'</dd></div></dl>'+
     (source?'<small>Transfermarkt · recorte de '+day(profileSnapshot)+
       (valueDate?' · avaliação de '+day(valueDate):'')+'</small>':'')+
-    '<h3>Pontos fortes</h3>'+(traits.length?'<ul class="squad-traits">'+traits.map(key=>'<li><span aria-hidden="true">'+
-    strengths[key][0]+'</span> '+strengths[key][1]+'</li>').join('')+'</ul>':'<p>Sem pontos fortes destacados.</p>')+
+    '<h3>Pontos fortes</h3>'+
+    (traitEvidence?'<ul class="squad-traits">'+traitEvidence+'</ul>':'')+
+    '<p><small>'+auditText+'</small></p>'+
     '<h3>Scout real</h3><small>FotMob · '+scoutSeason+'</small>'+
     (scout?'<dl class="squad-fields">'+rows([['Minutos',numbers.format(scout.minutes)],...scoutRows])+'</dl>':'')+
     '<p><small>'+scoutText+'</small></p>'+

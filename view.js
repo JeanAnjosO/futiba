@@ -1,9 +1,9 @@
-import { playerProfile } from './profiles.js?v=1.17';
-import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js?v=1.17';
-import { clubs, roster, formations } from './roster.js?v=1.17';
+import { playerProfile } from './profiles.js?v=1.18';
+import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js?v=1.18';
+import { clubs, roster, formations } from './roster.js?v=1.18';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
-  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.17';
+  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.18';
 
 export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
@@ -239,7 +239,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
   function renderScreen(){
     const showMenu=state&&!switching&&!state.live&&!state.showResult;
     const menuButton=showMenu?'<button class="menu-trigger" data-action="open-menu" aria-haspopup="dialog" aria-expanded="'+menuOpen+'" aria-label="Abrir menu da carreira"><span aria-hidden="true">☰</span></button>':'';
-    const header='<header>'+menuButton+'<strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.17</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
+    const header='<header>'+menuButton+'<strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.18</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
     if(!switching&&!state&&collection.careers.length){
       const list=collection.careers.map(career=>{
         const name=escapeText(career.name);

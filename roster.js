@@ -1,4 +1,4 @@
-import { playerProfile } from './profiles.js?v=1.17';
+import { playerProfile } from './profiles.js?v=1.18';
 import { pilotRatings, marketRating, reviewOverall } from './ratings.js?v=1.16';
 
 const clubs = [
