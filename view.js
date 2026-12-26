@@ -1,0 +1,281 @@
+import { clubs, roster, formations } from './roster.js';
+import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
+  samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
+  scorers, activePlayers, matchForClub } from './engine.js';
+
+export function clockLabel(live){
+  return live.minute+(live.added?'+'+live.added:'')+'′';
+}
+
+export function createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId}){
+  function escapeText(value){
+    return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  }
+  function playerOptions(players,role,active){
+    const group=(label,recommended)=>{
+      const list=players.filter(player=>isRecommended(player,role)===recommended)
+        .sort((a,b)=>positionLevel(b,role)-positionLevel(a,role));
+      return list.length?'<optgroup label="'+label+'">'+list.map(player=>
+        option(player.id,player.name+' · '+player.roles.join('/')+' · '+positionLevel(player,role),active)
+      ).join('')+'</optgroup>':'';
+    };
+    return group('Recomendados para '+role,true)+group('Fora de posição',false);
+  }
+  function shortName(player){
+    return player?.name||'Sem jogador';
+  }
+  function pitchField(lineup,expelled=new Set(),formation=state.formation){
+    const roles=slots(formation);
+    const team=roster[state.club];
+    let index=roles.length;
+    const field=formations[formation].slice().reverse().map(line=>{
+      index-=line.length;
+      const markers=line.map((_,i)=>index+i).reverse().map(slot=>{
+        const player=team.find(candidate=>candidate.id===lineup[slot]);
+        const fit=player&&isRecommended(player,roles[slot]);
+        const red=expelled.has(lineup[slot]);
+        const injured=state.live?.events.some(event=>event.forcedOff&&event.playerId===lineup[slot]&&event.club===state.club);
+        return '<button class="pitch-player'+(player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(red?' disabled':'')+'>'+
+          '<span class="pitch-role">'+roles[slot]+(player&&!fit?' ⚠':'')+'</span><strong>'+
+          shortName(player)+'</strong><small>'+(red?(injured?'Contundido':'Expulso'):player?positionLevel(player,roles[slot]):'—')+'</small></button>';
+      }).join('');
+      return '<div class="pitch-line">'+markers+'</div>';
+    }).join('');
+    return '<p class="pitch-help"><small>Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>';
+  }
+  function pitchLineup(lineup){
+    const roles=slots(state.formation);
+    const team=roster[state.club];
+    const role=roles[selectedSlot];
+    const selected=team.find(player=>player.id===lineup[selectedSlot]);
+    const unavailable=playerAvailability(state.club,state.rounds);
+    const candidates=team.filter(player=>samePlayerGroup(player,role)&&!unavailable.has(player.id)&&
+      (!lineup.includes(player.id)||player.id===selected?.id));
+    const absences=[...unavailable].map(([id,reason])=>'<li><strong>'+team.find(player=>player.id===id).name+
+      '</strong> · '+reason+'</li>').join('');
+    return pitchField(lineup)+'<div class="row player-row"><label for="pitch-select">'+role+'</label><div class="player-field">'+
+      '<select id="pitch-select" data-slot="'+selectedSlot+'" aria-label="Titular na posição '+role+'">'+
+      (selected?'':option('','Sem jogador disponível',''))+playerOptions(candidates,role,selected?.id)+'</select>'+
+      '</div></div>'+
+      (absences?'<details class="absences"><summary>Desfalques · '+unavailable.size+'</summary><ul>'+absences+'</ul></details>':'');
+  }
+  function formatOverall(value){return String(Math.round(value));}
+  function overallMarkup(club,value,id,rank){
+    const label=rank?'<div class="ranked-club"><small aria-label="'+rank+'º na classificação">'+rank+'º</small>'+crest(club)+'<strong>'+clubs[club].name+'</strong></div>':clubLabel(club);
+    return label+'<small class="club-overall"'+(id?' id="'+id+'"':'')+'>Overall '+formatOverall(value)+'</small>';
+  }
+  function renderTacticalPause(live){
+    const reds=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
+    const player=roster[state.club].find(candidate=>candidate.id===live.lineup[selectedSlot]);
+    const role=slots(live.formation)[selectedSlot];
+    const options=reserves(state,live,player);
+    const control=reds.has(player.id)?'<small>Fora da partida</small>':live.subbedOut.length>=substitutionLimit?'<small>Limite de substituições atingido</small>':options.length?
+      '<select id="pitch-sub" data-sub="'+selectedSlot+'" aria-label="Substituir '+player.name+'">'+
+      option('','Escolher reserva','')+playerOptions(options,role,null)+'</select>':
+      '<small>Sem reserva disponível</small>';
+    return '<section><h2>'+(live.interval?'Intervalo':'Pausa tática')+'</h2><div class="row"><label for="live-tactic">Postura</label><select id="live-tactic">'+
+      Object.keys(tactics).map(t=>option(t,t,live.tactic)).join('')+'</select></div>'+
+      '<div class="row"><label for="live-formation">Formação</label><select id="live-formation">'+
+      Object.keys(formations).map(f=>option(f,f,live.formation)).join('')+'</select></div>'+
+      '<h3>Substituições <small>· '+live.subbedOut.length+'/'+substitutionLimit+' realizadas</small></h3>'+
+      pitchField(live.lineup,reds,live.formation)+'<div class="row player-row tactical-row"><span class="player-name"><small>'+role+'</small> '+
+      player.name+'</span><div class="player-field">'+control+'</div></div></section>';
+  }
+  function decisionMarkup(live){
+    const drama=live.penaltyDrama;
+    if(drama){
+      const phase=Math.max(0,Math.min(2,Math.floor((Date.now()-drama.started)/1000)));
+      const line=[escapeText(drama.player)+' vai pra bola…','Preparou… bateu!',drama.outcome][phase];
+      return '<dialog class="game-modal" aria-labelledby="penalty-heading"><h2 id="penalty-heading" tabindex="-1" autofocus>📣 PÊNALTIIII!!</h2><p>'+clubs[drama.club].name+'</p><p class="penalty-moment" data-phase="'+phase+'" role="status">'+line+'</p></dialog>';
+    }
+    if(!live.decision)return '';
+    const injury=live.decision.type==='injury';
+    const injured=injury&&roster[state.club].find(player=>player.id===live.decision.playerId);
+    const options=injury?reserves(state,live,injured):activePlayers(state,live);
+    const label=injury?'Escolha quem entra no lugar de '+injured.name:'Escolha quem cobra o pênalti';
+    return '<dialog class="game-modal" aria-labelledby="incident-heading"><h2 id="incident-heading" tabindex="-1" autofocus>'+(injury?'😢 🏥 Jogador contundido':'📣 PÊNALTIIII!!')+'</h2><label for="incident-choice">'+label+'</label>'+
+      '<select id="incident-choice" data-decision>'+option('','Selecionar jogador','')+
+      (injury?playerOptions(options,slots(live.formation)[live.lineup.indexOf(injured.id)],null):options.map(player=>option(player.id,player.name+' · '+player.level,null)).join(''))+'</select><div class="modal-actions"><button class="primary" data-action="confirm-incident" disabled>'+(injury?'Confirmar substituição':'Cobrar pênalti')+'</button></div></dialog>';
+  }
+  function renderResult(header,match){
+    const ranks=pointsTable(state);
+    const position=id=>ranks.findIndex(row=>row.id===id)+1;
+    const highlight=(id,side)=>'<div class="summary-team summary-'+side+'">'+
+      '<span class="summary-rank" aria-label="'+position(id)+'º na classificação">'+position(id)+'º</span>'+
+      '<strong class="summary-name">'+clubs[id].name+'</strong>'+crest(id)+'</div>';
+    const summary=id=>{
+      const players=new Map();
+      for(const event of match.events){
+        if(event.club!==id||!(event.goal||event.type==='yellow'||event.type==='red'))continue;
+        const name=event.player||'Jogador sem registro';
+        const tally=players.get(name)||{goals:0,yellow:0,red:0};
+        if(event.goal)tally.goals++;
+        if(event.type==='yellow')tally.yellow++;
+        if(event.type==='red')tally.red++;
+        players.set(name,tally);
+      }
+      return [...players].sort(([,a],[,b])=>b.goals-a.goals||b.red-a.red||b.yellow-a.yellow)
+        .map(([name,tally])=>'<li><strong>'+escapeText(name)+'</strong><span class="event-tally" aria-label="'+
+          tally.goals+' gols, '+tally.yellow+' amarelos, '+tally.red+' vermelhos">'+
+          '⚽'.repeat(tally.goals)+'🟨'.repeat(tally.yellow)+'🟥'.repeat(tally.red)+'</span></li>').join('')||
+          '<li class="summary-empty">Sem gols ou cartões</li>';
+    };
+    const labels={possession:'Posse de bola',shots:'Finalizações',onTarget:'No alvo',fouls:'Faltas',corners:'Escanteios',yellow:'Amarelos',red:'Vermelhos'};
+    const stats=Object.entries(labels).map(([key,label])=>{
+      const values=match.stats.map(side=>side[key]+(key==='possession'?'%':''));
+      return '<div class="stat-row"><b>'+values[0]+'</b><span>'+label+'</span><b>'+values[1]+'</b></div>';
+    }).join('');
+    const done=state.rounds.length>=scheduleFor(state).length;
+    app.innerHTML=header+'<section class="hero"><h1 id="final-heading" tabindex="-1">Apita o árbitro! Fim de partida</h1>'+
+      '<div class="match-row result-teams">'+highlight(match.h,'home')+'<b class="result">'+match.hg+' × '+match.ag+'</b>'+highlight(match.a,'away')+'</div>'+
+      '</section><section><h2>Gols e cartões</h2><div class="summary-grid">'+
+      [match.h,match.a].map(id=>'<div>'+clubLabel(id)+'<ul>'+summary(id)+'</ul></div>').join('')+'</div></section>'+
+      '<section><h2>Estatísticas</h2><div class="stat-row stat-head">'+clubLabel(match.h)+'<span></span>'+clubLabel(match.a)+'</div>'+
+      stats+'</section>'+parallelSection(state.rounds.at(-1),true)+'<div class="kickoff"><button class="primary" data-action="next">'+(done?'Ver fim da temporada':'Próxima partida')+'</button></div>';
+  }
+  function parallelScores(round,finished,minute){
+    return round.filter(match=>match!==matchForClub(round,state.club)).map(match=>{
+      const score=finished?[match.hg,match.ag]:[match.h,match.a].map(club=>
+        (match.events||[]).filter(event=>event.goal&&event.club===club&&event.minute<=minute).length);
+      const description=clubs[match.h].name+' '+score[0]+' a '+score[1]+' '+clubs[match.a].name;
+      return '<div class="parallel-score" role="group" aria-label="'+description+'">'+crest(match.h)+
+        '<b aria-hidden="true">'+score.join(' × ')+'</b>'+crest(match.a)+'</div>';
+    }).join('');
+  }
+  function parallelSection(round,finished,minute){
+    if(round.length<2)return '';
+    return '<section><h2>'+(finished?'Resultados da rodada':'Outros jogos da rodada')+'</h2><div class="parallel-scores"'+
+      (finished?'':' id="parallel-live" aria-live="polite"')+'>'+parallelScores(round,finished,minute)+'</div></section>';
+  }
+  function eventLine(event,score){
+    const type=event.type||(event.goal?'goal':event.action?.includes('amarelo')?'yellow':'shot');
+    const icons={goal:'⚽',yellow:'🟨',red:'🟥',injury:'🩹',penalty:'📣'};
+    const icon=icons[type]?'<span class="event-icon" aria-hidden="true">'+icons[type]+'</span> ':'';
+    const action=event.action||'';
+    let phrase=event.player?'<strong>'+escapeText(event.player)+'</strong> '+escapeText(action):escapeText(event.text||'');
+    if(event.goal){
+      const intro=event.club===state.club?'GOOOOL!':score.own-score.other>=3?'Sobrou um gol de honra…':'Ih, saiu gol deles.';
+      phrase=intro+' '+phrase;
+    }else if(type==='red')phrase='Tá na rua! '+phrase;
+    else if(type==='shot')phrase=(event.club===state.club?'Olha a chance!':'Lá vêm eles…')+' '+phrase;
+    return '<li class="event-'+type+'"><b>'+clockLabel(event)+'</b><span class="event-phrase">'+icon+phrase+'</span>'+crest(event.club).replace('aria-hidden="true"','aria-label="'+clubs[event.club].name+'" role="img"')+'</li>';
+  }
+  function updateLiveEvents(){
+    const {events,minute,matches,half,interval}=state.live;
+    const match=matchForClub(matches,state.club);
+    const visible=events.filter(event=>event.minute<=minute).sort((a,b)=>a.minute-b.minute||(a.added||0)-(b.added||0));
+    for(const club of [match.h,match.a])app.querySelector('#live-overall-'+club).textContent='Overall '+formatOverall(sideProfile(state,club,state.live.lineup,visible).overall);
+    const score={own:0,other:0};
+    const lines=visible.map(event=>{
+      if(event.goal)score[event.club===state.club?'own':'other']++;
+      return eventLine(event,score);
+    });
+    const kickoff='<li>📣 Apitou! A bola está rolando.</li>';
+    const breakLine='<li>⏸ Fim do primeiro tempo, professor!</li>';
+    if(half===2)lines.splice(visible.filter(event=>event.minute<=45).length,0,breakLine,'<li>📣 Rola a bola de novo!</li>');
+    if(interval)lines.push(breakLine);
+    app.querySelector('#live-score').textContent=(match.h===state.club?[score.own,score.other]:[score.other,score.own]).join(' × ');
+    const feed=app.querySelector('#live-events');
+    const markup=lines.reverse().join('')+kickoff;
+    if(feed.dataset.markup!==markup){feed.innerHTML=markup;feed.dataset.markup=markup;}
+    const parallel=app.querySelector('#parallel-live');
+    const scores=parallelScores(matches,false,minute);
+    if(parallel&&parallel.dataset.markup!==scores){parallel.innerHTML=scores;parallel.dataset.markup=scores;}
+  }
+  function renderLive(header){
+    const live=state.live;
+    const {h,a}=matchForClub(live.matches,state.club);
+    app.innerHTML=header+'<section class="hero"><small>Rodada '+(state.rounds.length+1)+' · '+(live.interval?'Intervalo':live.half+'º tempo'+(live.paused||live.decision?' · Pausada':''))+'</small><h1>Em campo</h1>'+
+      '<strong id="live-minute">'+clockLabel(live)+'</strong><div class="clubs"><div>'+overallMarkup(h,0,'live-overall-'+h)+'</div>'+
+      '<b class="score" id="live-score">0 × 0</b><div>'+overallMarkup(a,0,'live-overall-'+a)+'</div></div>'+
+      '<div class="match-controls"><label>Velocidade <select id="speed">'+[1,2,4,8].map(speed=>option(speed,speed+'×',state.live.speed)).join('')+
+      '</select></label>'+(live.interval?'<button class="primary" data-action="second-half">Começar segundo tempo</button>':
+        (live.decision||live.penaltyDrama)?'':'<button class="primary" data-action="pause">'+(live.paused?'Retomar partida':'Pausar partida')+'</button>')+
+      '</div></section>'+parallelSection(live.matches,false,live.minute)+decisionMarkup(live)+
+      (live.paused||live.interval?renderTacticalPause(live):'')+
+      '<section><h2>Lances</h2><ul class="feed" id="live-events" aria-live="polite"></ul></section>';
+    updateLiveEvents();
+  }
+  const crest=id=>'<span class="badge club-'+id+'" aria-hidden="true">'+clubs[id].short+'</span>';
+  const clubLabel=id=>'<span class="club-label">'+crest(id)+'<strong>'+clubs[id].name+'</strong></span>';
+  function matchRow(h,a,result){
+    return '<div class="match-row">'+clubLabel(h)+'<b class="result">'+
+      (result?result.hg+' × '+result.ag:'×')+'</b>'+clubLabel(a)+'</div>';
+  }
+  const option=(value,label,active)=>'<option value="'+value+'" '+(value===active?'selected':'')+'>'+label+'</option>';
+  function standingsTable(rows){
+    return '<table><thead><tr><th scope="col">Clube</th><th scope="col">Pts</th><th scope="col">J</th><th scope="col">V</th><th scope="col">E</th><th scope="col">D</th><th scope="col">SG</th></tr></thead><tbody>'+
+      rows.map((r,i)=>'<tr class="'+(r.id===state.club?'mine':'')+'"><td><div class="ranking-club"><span>'+(i+1)+'</span>'+clubLabel(r.id)+'</div></td><td><b>'+
+      r.p+'</b></td><td>'+r.j+'</td><td>'+r.v+'</td><td>'+r.e+'</td><td>'+r.d+'</td><td>'+(r.gf-r.ga)+'</td></tr>').join('')+'</tbody></table>';
+  }
+  function seasonSummary(rows){
+    const ranking=scorers(state).rows;
+    const top=ranking[0]?.goals;
+    const scorersText=top?ranking.filter(player=>player.goals===top).map(player=>'<div><strong>'+escapeText(player.player)+'</strong> <small>'+clubs[player.club].short+'</small></div>').join('')+
+      '<small>'+top+(top===1?' gol':' gols')+'</small>':'<small>Sem gols registrados</small>';
+    return '<section class="hero season-hero"><h1>Fim da temporada</h1><div class="champion"><small>🏆 Campeão</small>'+
+      clubLabel(rows[0].id)+'</div><div class="season-honors"><div><small>Vice-campeão</small>'+clubLabel(rows[1].id)+'</div>'+
+      '<div><small>Artilharia</small>'+scorersText+'</div></div></section>'+
+      '<section><h2>Classificação final</h2>'+standingsTable(rows)+'</section><div class="kickoff"><button class="primary" data-action="switch">Nova carreira</button></div>';
+  }
+  function setPieceFields(lineup){
+    const live=state.live;
+    const reds=dismissed(state.club,live?live.events.filter(event=>event.minute<=live.minute):[]);
+    const options=roster[state.club].filter(player=>lineup.includes(player.id)&&player.roles[0]!=='GOL'&&!reds.has(player.id));
+    return [['freeKick','Cobrador de faltas'],['corner','Cobrador de escanteios']].map(([key,label])=>{
+      const selected=options.find(player=>player.id===state.setPieces?.[key])?.id??'';
+      return '<div class="row set-piece"><label for="'+key+'">'+label+'</label><select id="'+key+'" data-set-piece="'+key+'">'+
+        option('','Automático',selected)+options.map(player=>option(player.id,player.name,selected)).join('')+'</select></div>';
+    }).join('');
+  }
+  function renderScreen(){
+    const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.12.1</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
+    if(!switching&&!state&&collection.careers.length){
+      const list=collection.careers.map(career=>{
+        const name=escapeText(career.name);
+        const progress=career.state.rounds.length>=scheduleFor(career.state).length?'Temporada encerrada':career.state.live?
+          'Partida em andamento · rodada '+(career.state.rounds.length+1):'Rodada '+(career.state.rounds.length+1);
+        return '<div class="career-entry"><button data-career="'+escapeText(career.id)+'"><div>'+clubLabel(career.state.club)+
+          '<strong class="career-name">'+name+'</strong></div><small>'+progress+'</small></button>'+
+          '<button class="career-delete" data-delete-career="'+escapeText(career.id)+'" aria-label="Excluir '+name+'">🗑</button></div>';
+      }).join('');
+      const deleting=collection.careers.find(career=>career.id===deleteCareerId);
+      app.innerHTML=header+'<section><h1>Carreiras</h1><div class="picker">'+list+
+        '</div><div class="kickoff"><button class="primary" data-action="new-career">Nova carreira</button></div></section>'+
+        (deleting?'<dialog class="game-modal" aria-labelledby="delete-heading"><h2 id="delete-heading">Excluir carreira?</h2><p>O progresso de <strong>'+escapeText(deleting.name)+'</strong> será apagado.</p><div class="modal-actions"><button autofocus class="secondary" data-action="cancel-delete">Cancelar</button><button class="danger" data-action="confirm-delete">Excluir carreira</button></div></dialog>':'');
+      return;
+    }
+    if(!state||switching){
+      app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>'<button data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+(switching?'<div class="screen-back"><button class="secondary" data-action="cancel">'+(state?'Voltar à carreira':'Voltar às carreiras')+'</button></div>':'')+'</section>';
+      return;
+    }
+    if(state.live){renderLive(header);return;}
+    if(state.showResult){
+      const match=matchForClub(state.rounds.at(-1),state.club);
+      if(match?.stats){renderResult(header,match);return;}
+    }
+    const rows=pointsTable(state);
+    const round=state.rounds.length;
+    const schedule=scheduleFor(state);
+    const next=schedule[round]?.find(pair=>pair.includes(state.club));
+    const nav='<nav aria-label="Carreira">'+Object.entries({elenco:'Escalação',liga:'Classificação',artilharia:'Artilharia'}).map(([id,label])=>'<button data-tab="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join('')+'</nav>';
+    let content;
+    if(tab==='elenco'&&round>=schedule.length){
+      content=seasonSummary(rows);
+    }else if(tab==='elenco'){
+      const lineup=availableLineup(state,state.club,state.formation,state.lineup);
+      const upcoming=next?'<section class="hero"><small>Rodada '+(round+1)+' de '+schedule.length+'</small><h1>Próxima partida</h1><div class="clubs"><div>'+overallMarkup(next[0],sideProfile(state,next[0],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[0])+1)+'</div><b class="score">×</b><div>'+overallMarkup(next[1],sideProfile(state,next[1],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[1])+1)+'</div></div></section>':'';
+      content=upcoming+(!round?'<div class="screen-back"><button class="secondary" data-action="switch">Voltar à escolha de clube</button></div>':'');
+      content+='<section><h2>Plano de jogo</h2><div class="row"><label for="formation">Formação</label><select id="formation">'+Object.keys(formations).map(f=>option(f,f,state.formation)).join('')+'</select></div><div class="row"><label for="tactic">Postura</label><select id="tactic">'+Object.keys(tactics).map(t=>option(t,t,state.tactic)).join('')+'</select></div>'+setPieceFields(lineup)+'<p>Retranca reforça a defesa e reduz a criação. Ataque insano faz o oposto. As mudanças antes do jogo definem seu time titular para as próximas rodadas.</p></section><details open><summary><strong>Time que vai a campo</strong> <small>· Overall em campo '+formatOverall(sideProfile(state,state.club,lineup,[]).overall)+'</small></summary>'+pitchLineup(lineup)+'</details><div class="kickoff">'+(next?'<button class="primary" data-action="begin" '+(lineup.includes(null)?'disabled':'')+'>Começar partida</button>':'<button class="primary" data-action="switch">Nova carreira</button>')+'</div>';
+    }else if(tab==='artilharia'){
+      const {rows:leaders,missing}=scorers(state);
+      const ranking=leaders.map((player,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escapeText(player.player)+'</strong></td><td>'+clubLabel(player.club)+'</td><td><b>'+player.goals+'</b></td></tr>').join('');
+      content='<section><h2>Artilharia</h2>'+(leaders.length?'<table class="scorers"><thead><tr><th scope="col">#</th><th scope="col">Jogador</th><th scope="col">Clube</th><th scope="col">Gols</th></tr></thead><tbody>'+ranking+'</tbody></table>':'<p>Ainda não há gols com autoria registrada.</p>')+(missing?'<p>Gols de rodadas anteriores a esta atualização podem estar sem autoria no histórico.</p>':'')+'</section>';
+    }else{
+      content='<section><h2>Classificação</h2>'+standingsTable(rows)+'</section><section class="calendar"><h2>Histórico e calendário</h2>'+schedule.map((games,i)=>'<details '+(i===round||i===round-1?'open':'')+'><summary>Rodada '+(i+1)+'</summary>'+games.map(([h,a],j)=>{const m=state.rounds[i]?.[j];return matchRow(h,a,m);}).join('')+'</details>').join('')+'</section>';
+    }
+    app.innerHTML=header+nav+content+'<p class="notice" role="status">'+(saved?'':'O navegador bloqueou o salvamento local.')+'</p>';
+  }
+
+  return {renderScreen,updateLiveEvents};
+}

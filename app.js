@@ -1,0 +1,337 @@
+import { clubs, roster, formations, clubDefaults } from './roster.js';
+import { defaultLineup, availableLineup, slots, playerAvailability, updateRemaining, reserves,
+  dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
+  prepareLiveSettings, createLiveMatch, penaltyOutcome } from './engine.js';
+import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js';
+import { createView, clockLabel } from './view.js';
+
+const app=document.querySelector('#app');
+const collection=readCareers(window);
+let state=collection.careers.find(career=>career.id===collection.active)?.state;
+let tab='elenco', saved=true, switching=false, timer, selectedSlot=0, swapFrom=null, deleteCareerId=null, previousScreen='';
+
+function save(){
+  saved=writeCareers(window,collection);
+}
+function currentView(){
+  return createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId});
+}
+function beginMatch(){
+  if(state.live)return;
+  const live=createLiveMatch(state,collection.speed);
+  if(!live)return;
+  swapFrom=null;
+  state.live=live;
+  save();render();scheduleTick();
+}
+function openCareers(){
+  clearTimeout(timer);
+  swapFrom=null;
+  collection.active=null;
+  state=undefined;
+  deleteCareerId=null;
+  switching=false;
+  save();render();
+}
+function loadCareer(id){
+  const career=collection.careers.find(item=>item.id===id);
+  if(!career)return;
+  collection.active=id;
+  state=career.state;
+  switching=false;tab='elenco';selectedSlot=0;swapFrom=null;
+  restorePositions(state);save();render();scheduleTick();
+}
+function start(club,name=''){
+  const formation=clubDefaults[club].formation;
+  const base=name.trim().slice(0,45)||'Carreira '+clubs[club].name;
+  let unique=base, suffix=2;
+  while(collection.careers.some(career=>career.name===unique))unique=base+' '+suffix++;
+  const id=String(Math.max(0,...collection.careers.map(career=>Number(career.id)||0))+1);
+  const career={id,name:unique,state:{club,league:'six',positionSchema:1,rosterRevision:1,formation,tactic:'Equilibrada',
+    lineup:defaultLineup(club),rounds:[]}};
+  collection.careers.push(career);
+  loadCareer(id);
+}
+function togglePause(){
+  const live=state.live;
+  swapFrom=null;
+  live.paused=!live.paused;
+  if(!live.paused&&live.changed){updateRemaining(state);live.changed=false;}
+  save();render();scheduleTick();
+  document.querySelector('[data-action="pause"]').focus();
+}
+function pickSlot(target){
+  const live=state.live;
+  const lineup=live?.lineup||availableLineup(state,state.club,state.formation,state.lineup);
+  const roles=slots(live?.formation||state.formation);
+  const canSwap=swapFrom!==null&&target!==swapFrom&&lineup[target]!==null&&lineup[swapFrom]!==null&&
+    (roles[target]==='GOL')===(roles[swapFrom]==='GOL');
+  if(canSwap){
+    if(live){
+      [live.lineup[target],live.lineup[swapFrom]]=[live.lineup[swapFrom],live.lineup[target]];
+      live.changed=true;
+    }else{
+      state.roundCovers??={};
+      const unavailable=playerAvailability(state.club,state.rounds);
+      for(const index of [target,swapFrom]){
+        if(unavailable.has(state.lineup[index]))state.roundCovers[state.lineup[index]]=lineup[index];
+      }
+      [state.lineup[target],state.lineup[swapFrom]]=[state.lineup[swapFrom],state.lineup[target]];
+    }
+    swapFrom=null;
+    save();
+  }
+  else swapFrom=swapFrom===target?null:target;
+  selectedSlot=target;
+  render();
+  focusPitchMarker();
+}
+function stopForIncident(rng=Math.random){
+  const live=state.live;
+  const entry=live.incidents.find(event=>!event.done&&event.minute===live.minute);
+  if(!entry)return false;
+  entry.done=true;
+  const players=activePlayers(state,live);
+  const club=entry.club===null?[matchForClub(live.matches,state.club).h,matchForClub(live.matches,state.club).a].find(id=>id!==state.club):state.club;
+  if(entry.type==='injury'){
+    const eligible=players.filter(player=>reserves(state,live,player).length||player.roles[0]!=='GOL');
+    if(!eligible.length)return stopForIncident(rng);
+    const player=eligible[Math.floor(rng()*eligible.length)];
+    const recoveryRoll=rng();
+    const outGames=recoveryRoll<.55?0:recoveryRoll<.82?1:recoveryRoll<.95?2:3;
+    const recovery=outGames?' Fica fora por '+outGames+(outGames===1?' rodada.':' rodadas.'):'';
+    const forcedOff=!reserves(state,live,player).length;
+    live.events.push({minute:live.minute,club,type:'injury',player:player.name,playerId:player.id,outGames,forcedOff,
+      action:'se machuca e precisa sair.'+recovery+(forcedOff?' O time fica com um a menos.':'')});
+    live.stoppage[live.half-1]+=2;
+    if(forcedOff){
+      updateRemaining(state);
+      return true;
+    }
+    live.decision={type:'injury',playerId:player.id};
+  }else{
+    live.events.push({minute:live.minute,club,type:'penalty',text:'Pênalti marcado!'});
+    live.stoppage[live.half-1]++;
+    if(club!==state.club){
+      const lineup=availableLineup(state,club,clubDefaults[club].formation);
+      const reds=dismissed(club,live.events.filter(event=>event.minute<=live.minute));
+      const taker=roster[club].filter(player=>lineup.includes(player.id)&&!reds.has(player.id)&&player.roles.includes('ATA'))
+        .sort((a,b)=>b.level-a.level)[0]||roster[club].find(player=>lineup.includes(player.id)&&!reds.has(player.id));
+      takePenalty(taker,club,rng);
+      return true;
+    }
+    live.decision={type:'penalty'};
+  }
+  save();render();
+
+  return true;
+}
+function takePenalty(player,club,rng=Math.random){
+  const live=state.live;
+  live.penaltyDrama={club,playerId:player.id,player:player.name,
+    ...penaltyOutcome(player,rng),started:Date.now()};
+  delete live.decision;
+  save();render();scheduleTick();
+}
+function advancePenaltyDrama(){
+  const live=state.live;
+  const drama=live?.penaltyDrama;
+  if(!drama)return;
+  if(Date.now()-drama.started<3000){render();scheduleTick();return;}
+  const {club,player,playerId,goal,outcome}=drama;
+  const match=matchForClub(live.matches,state.club);
+  live.events.push({minute:live.minute,club,type:goal?'goal':'penalty',goal,player,playerId,
+    action:goal?'converte o pênalti!':outcome==='GOLEIRO PEGOU!'?'cobra, mas o goleiro pega!':'manda o pênalti pra fora!'});
+  if(goal)match[club===match.h?'hg':'ag']++;
+  match.events=live.events;
+  delete live.penaltyDrama;
+  if(stopForIncident())return;
+  save();render();scheduleTick();
+}
+function resolveDecision(value){
+  const live=state.live, decision=live?.decision;
+  if(value===''||!decision)return;
+  const id=Number(value);
+  if(decision.type==='injury'){
+    const injured=roster[state.club].find(player=>player.id===decision.playerId);
+    if(!reserves(state,live,injured).some(player=>player.id===id))return;
+    live.lineup[live.lineup.indexOf(injured.id)]=id;
+    live.subbedOut.push(injured.id);
+    live.stoppage[live.half-1]++;
+    updateRemaining(state);
+  }else{
+    const player=activePlayers(state,live).find(candidate=>candidate.id===id);
+    if(!player)return;
+    takePenalty(player,state.club);
+    return;
+  }
+  delete live.decision;
+  if(stopForIncident())return;
+  save();render();scheduleTick();
+  document.querySelector('[data-action="pause"]').focus();
+}
+function resumeSecondHalf(){
+  const live=state.live;
+  swapFrom=null;
+  live.half=2;
+  live.added=0;
+  live.interval=false;
+  live.paused=false;
+  if(live.changed){updateRemaining(state);live.changed=false;}
+  save();render();scheduleTick();
+  document.querySelector('[data-action="pause"]').focus();
+}
+function scheduleTick(){
+  clearTimeout(timer);
+  const live=state?.live;
+  if(live?.penaltyDrama){
+    const elapsed=Math.max(0,Date.now()-live.penaltyDrama.started);
+    timer=setTimeout(advancePenaltyDrama,elapsed>=3000?0:1000-elapsed%1000);
+  }else if(live&&!live.paused&&!live.interval&&!live.decision)timer=setTimeout(advanceClock,450/live.speed);
+}
+function advanceClock(){
+  const live=state.live;
+  if(!live||live.paused||live.interval||live.decision||live.penaltyDrama)return;
+  const limit=live.half*45;
+  if(live.minute===limit){
+    const allowance=(live.half===1?1:2)+live.stoppage[live.half-1];
+    if(live.added>=allowance){
+      if(live.half===2){finishMatch();return;}
+      live.interval=true;
+      save();render();
+      document.querySelector('[data-action="second-half"]').focus();
+      return;
+    }
+    live.added++;
+    playAddedMinute(state,live);
+  }else{
+    live.minute++;
+    if(live.events.some(event=>event.minute===live.minute&&event.type==='red'))updateRemaining(state);
+    if(stopForIncident())return;
+  }
+  save();
+  document.querySelector('#live-minute').textContent=clockLabel(live);
+  currentView().updateLiveEvents();
+  scheduleTick();
+}
+function finishMatch(){
+  if(!state.live)return;
+  clearTimeout(timer);
+  if(state.live.changed)updateRemaining(state);
+  const played=matchForClub(state.live.matches,state.club);
+  played.events=state.live.events;
+  played.stats=matchStats(state,played,state.live);
+  state.rounds.push(state.live.matches);
+  state.showResult=true;
+  delete state.roundCovers;
+  swapFrom=null;
+  delete state.live;
+  save();render();
+  document.querySelector('#final-heading')?.focus({preventScroll:true});
+}
+function render(){
+  const screen=(!state||switching)?
+    (!switching&&collection.careers.length?'carreiras':'clubes'):
+    state.live?(state.live.interval?'intervalo':state.live.paused?'pausa':'jogo'):
+    state.showResult?'resultado':tab;
+  if(state?.live)prepareLiveSettings(state,state.live,collection.speed);
+  currentView().renderScreen();
+  if(screen!==previousScreen){
+    previousScreen=screen;
+    window.scrollTo(0,0);
+  }
+  app.querySelector('dialog')?.showModal();
+}
+function focusPitchMarker(){app.querySelector('.pitch-player[aria-pressed="true"]')?.focus({preventScroll:true});}
+app.addEventListener('click',event=>{
+  const b=event.target.closest('button'); if(!b)return;
+  if(b.dataset.club!==undefined)start(Number(b.dataset.club));
+  if(b.dataset.career!==undefined)loadCareer(b.dataset.career);
+  if(b.dataset.deleteCareer!==undefined){deleteCareerId=b.dataset.deleteCareer;render();}
+  if(b.dataset.action==='confirm-incident')resolveDecision(app.querySelector('#incident-choice').value);
+  if(b.dataset.action==='cancel-delete'){deleteCareerId=null;render();}
+  if(b.dataset.action==='confirm-delete'&&deleteCareerId!==null&&!state){
+    collection.careers=collection.careers.filter(career=>career.id!==deleteCareerId);
+    deleteCareerId=null;save();render();
+  }
+  if(b.dataset.action==='careers')openCareers();
+  if(b.dataset.action==='new-career'){deleteCareerId=null;switching=true;render();}
+  if(b.dataset.tab){tab=b.dataset.tab;render();app.querySelector('[aria-current=true]').focus();}
+  if(b.dataset.pitch!==undefined)pickSlot(Number(b.dataset.pitch));
+
+  if(b.dataset.action==='begin'){beginMatch();document.querySelector('[data-action="pause"]')?.focus({preventScroll:true});}
+  if(b.dataset.action==='pause')togglePause();
+  if(b.dataset.action==='next'){state.showResult=false;tab='elenco';save();render();app.querySelector('[aria-current=true]')?.focus();}
+  if(b.dataset.action==='second-half')resumeSecondHalf();
+  if(b.dataset.action==='switch'){switching=true;render();app.querySelector('[data-club]')?.focus();}
+  if(b.dataset.action==='cancel'){switching=false;render();}
+});
+app.addEventListener('cancel',event=>{
+  if(event.target.matches('.game-modal')){
+    event.preventDefault();
+    if(deleteCareerId!==null){deleteCareerId=null;render();}
+  }
+},true);
+app.addEventListener('change',event=>{
+  const select=event.target;
+  if(select.id==='incident-choice'){app.querySelector('[data-action="confirm-incident"]').disabled=select.value==='';return;}
+  if(select.dataset.setPiece){
+    state.setPieces??={};
+    state.setPieces[select.dataset.setPiece]=select.value===''?null:Number(select.value);
+    save();return;
+  }
+  if(select.id==='speed'){collection.speed=Number(select.value);state.live.speed=collection.speed;save();scheduleTick();return;}
+  if(select.id==='live-tactic'||select.id==='live-formation'||select.dataset.sub!==undefined){
+    const live=state.live;
+    if(!live||(!live.paused&&!live.interval))return;
+    if(select.id==='live-tactic'){
+      live.tactic=select.value;
+    }else if(select.id==='live-formation'){
+      if(!formations[select.value])return;
+      swapFrom=null;
+      live.formation=select.value;
+      live.lineup=fitLineup(state.club,live.formation,live.lineup);
+    }else{
+      const index=Number(select.dataset.sub);
+      const outgoing=live.lineup[index];
+      const player=roster[state.club].find(candidate=>candidate.id===outgoing);
+      const incoming=Number(select.value);
+      const reds=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
+      if(select.value===''||reds.has(outgoing)||!reserves(state,live,player).some(candidate=>candidate.id===incoming))return;
+      live.lineup[index]=incoming;
+      live.subbedOut.push(outgoing);
+      if(!live.interval)live.stoppage[live.half-1]++;
+    }
+    swapFrom=null;
+    live.changed=true;
+    const expanded=app.querySelector('details')?.open;
+    save();render();
+    if(expanded)app.querySelector('details').open=true;
+    focusPitchMarker();
+    return;
+  }
+  if(select.id==='formation'){
+    swapFrom=null;
+    state.formation=select.value;
+    state.lineup=fitLineup(state.club,state.formation,state.lineup);
+  }
+  if(select.id==='tactic')state.tactic=select.value;
+  if(select.dataset.slot!==undefined){
+    const index=Number(select.dataset.slot), id=Number(select.value);
+    const lineup=availableLineup(state,state.club,state.formation,state.lineup);
+    if(select.value===''||playerAvailability(state.club,state.rounds).has(id)||lineup.some((player,slot)=>player===id&&slot!==index))return;
+    const starter=state.lineup[index];
+    if(playerAvailability(state.club,state.rounds).has(starter)){
+      state.roundCovers??={};
+      state.roundCovers[starter]=id;
+    }else{state.lineup[index]=id;}
+  }
+  if(select.dataset.slot!==undefined)swapFrom=null;
+  save();render();
+  if(select.dataset.slot!==undefined)focusPitchMarker();
+});
+
+const repaired=repairRosterSaves(collection);
+if(restorePositions(state)||repaired)save();
+render();
+if(state?.live)scheduleTick();
