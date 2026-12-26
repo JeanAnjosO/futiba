@@ -1,6 +1,7 @@
-import { roster } from './roster.js?v=1.15';
-import { positionLevel, squadStatistics } from './engine.js?v=1.15';
-import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.15';
+import { scoutSeason } from './scout-data.js?v=1.16';
+import { roster } from './roster.js?v=1.16';
+import { positionLevel, squadStatistics } from './engine.js?v=1.16';
+import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.16';
 
 const groups=[
   ['Goleiros',['GOL']],
@@ -33,10 +34,17 @@ export const traitIcons=traits=>traits.length?'<span class="trait-icons" aria-la
   (traits.length>2?'<small aria-hidden="true">+'+(traits.length-2)+'</small>':'')+'</span>':'';
 
 function playerDialog(player,profile,stats,legacyRounds,escapeText){
-  const {age,height,foot,nationality,marketValue,valueDate,contractEnd,source,traits,note,status}=profile;
+  const {age,height,foot,nationality,marketValue,valueDate,contractEnd,source,traits,note,status,scout}=profile;
   const rows=entries=>entries.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+
     escapeText(value??unknown)+'</dd></div>').join('');
   const valuation=marketValue?euro.format(marketValue):null;
+  const scoutFields={goals:'Gols',assists:'Assistências',chances:'Chances criadas',tackles:'Desarmes',
+    interceptions:'Interceptações',prevented:'Gols evitados',aerialWon:'Duelos aéreos ganhos',aerialRate:'Aproveitamento aéreo'};
+  const numbers=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
+  const scoutRows=scout?Object.entries(scoutFields).flatMap(([key,label])=>
+    scout.stats[key]==null?[]:[[label,numbers.format(scout.stats[key])+(key==='aerialRate'?'%':'')]]):[];
+  const scoutText=scout&&Object.keys(scout.blocks).length?'Overall revisado com o scout da competição.':
+    'Amostra disponível insuficiente para recalcular o overall nesta revisão.';
   return '<dialog class="game-modal squad-modal" aria-labelledby="player-heading">'+
     '<h2 id="player-heading" tabindex="-1" autofocus>'+escapeText(player.name)+' '+stars(profile.stars)+'</h2>'+
     '<div class="squad-modal-body" tabindex="0"><p class="squad-positions">'+player.roles.map(role=>role+' · '+positionLevel(player,role)).join(' / ')+'</p>'+
@@ -48,6 +56,9 @@ function playerDialog(player,profile,stats,legacyRounds,escapeText){
       (valueDate?' · avaliação de '+day(valueDate):'')+'</small>':'')+
     '<h3>Pontos fortes</h3>'+(traits.length?'<ul class="squad-traits">'+traits.map(key=>'<li><span aria-hidden="true">'+
     strengths[key][0]+'</span> '+strengths[key][1]+'</li>').join('')+'</ul>':'<p>Sem pontos fortes destacados.</p>')+
+    '<h3>Scout real</h3><small>FotMob · '+scoutSeason+'</small>'+
+    (scout?'<dl class="squad-fields">'+rows([['Minutos',numbers.format(scout.minutes)],...scoutRows])+'</dl>':'')+
+    '<p><small>'+scoutText+'</small></p>'+
     '<h3>Na carreira</h3><dl class="squad-fields squad-totals">'+rows([
       ['Jogos',legacyRounds&&stats.games===0?'—':stats.games],
       ['Gols',stats.goals],['Assistências',legacyRounds&&stats.assists===0?'—':stats.assists],

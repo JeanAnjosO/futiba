@@ -1,4 +1,5 @@
 import { profileData } from './profile-data.js';
+import { scoutData } from './scout-data.js?v=1.16';
 
 export const profileSnapshot='2026-07-06';
 export const rosterDate='2026-12-25';
@@ -48,9 +49,11 @@ export function ageOn(birthDate,date=rosterDate){
 
 export function playerProfile(club,player){
   const [birthDate,height,foot,nationality,marketValue,valueDate,contractEnd,source,marketHistory=[]]=profileData[club]?.[player.id]||[];
-  const [stars=0,flag,...traits]=scouting[club]?.[player.name]||[];
+  const [stars=0,flag,...previousTraits]=scouting[club]?.[player.name]||[];
+  const scout=scoutData[club]?.[player.id];
+  const traits=scout?[...new Set([...previousTraits.filter(trait=>!scout.checked.includes(trait)),...scout.strengths])]:previousTraits;
   const age=ageOn(birthDate);
   const note=flag==='prospect'&&age!==null&&age<=20?'Jovem promessa':flag==='veteran'?'Perto de aposentar':null;
-  return {birthDate,height,foot,nationality,marketValue,valueDate,contractEnd,source,marketHistory,stars,traits,age,note,
+  return {birthDate,height,foot,nationality,marketValue,valueDate,contractEnd,source,marketHistory,stars,traits,age,note,scout,
     status:club===5&&player.name==='Gabigol'?'Empréstimo (no recorte da fonte)':null};
 }

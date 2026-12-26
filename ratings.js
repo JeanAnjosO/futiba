@@ -16,7 +16,7 @@ const roleGroup=role=>aliases[role]||role;
 // Notas provisórias de desempenho do piloto. A calibração ainda não publicou
 // notas por bloco, então os valores aprovados são a referência inicial.
 export const pilotRatings=[
-  {'Kaio Jorge':83,'Matheus Pereira':86,'Fabrício Bruno':82,'Lucas Romero':79},
+  {'Kaio Jorge':83,'Matheus Pereira':86,'Fabrício Bruno':82,'Lucas Romero':79,'Otávio':80,'Jonathan Jesus':81},
   {'Pedro':85,'Agustín Rossi':82,'Arrascaeta':85,'Samuel Lino':86},
   {'Yuri Alberto':79},
   {'Flaco López':82,'Andreas Pereira':84,'Joaquín Piquerez':81},
@@ -42,4 +42,14 @@ export function calculateOverall(role,blocks,market,baseline){
   const performance=availableWeight?
     present.reduce((sum,[key,weight])=>sum+blocks[key]*weight,0)/availableWeight:baseline;
   return Math.round(Number.isFinite(market)?performance*.95+market*.05:performance);
+}
+
+// Entre 900 e 1.800 minutos, a influência do recorte cresce gradualmente.
+// Revisões individuais têm mais peso diante de blocos agregados incompletos.
+export function reviewOverall(role,scout,market,baseline,reviewedBaseline=false){
+  if(!scout||scout.minutes<900||!Object.keys(scout.blocks).length)return calculateOverall(role,{},market,baseline);
+  const weight=Math.min(1,scout.minutes/1800)*(reviewedBaseline?.35:.65);
+  const blocks=Object.fromEntries(Object.entries(scout.blocks).map(([key,score])=>
+    [key,baseline+Math.max(-5,Math.min(5,(score-baseline)*weight))]));
+  return calculateOverall(role,blocks,market,baseline);
 }
