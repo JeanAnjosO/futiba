@@ -114,6 +114,12 @@
 .career-name{display:block;margin-top:6px;font-size:14px;overflow-wrap:anywhere}
 header [data-action=careers]{margin-left:auto}
 @media(max-width:420px){header{gap:7px}header>small{font-size:11px}header button{padding-inline:8px}}
+
+.career-entry{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;align-items:center}
+.picker .career-delete{width:44px;padding:0;justify-content:center;font-size:18px}
+.career-delete-confirm{grid-column:1/-1;background:var(--panel);padding:10px;border:1px solid var(--line);border-radius:10px}
+.career-delete-confirm p{margin:0 0 8px}
+.career-delete-confirm button[data-action=confirm-delete]{color:#ffd2d2;border-color:#af6060}
 </style>
 <main id="app"></main>
 <script>
@@ -121,7 +127,9 @@ const clubs = [
   {name:'Cruzeiro',short:'CRU',city:'Belo Horizonte',uf:'MG',stadium:'Mineirão',color:'#245cdb',ink:'#fff',level:73},
   {name:'Flamengo',short:'FLA',city:'Rio de Janeiro',uf:'RJ',stadium:'Maracanã',color:'#c32336',ink:'#fff',level:73},
   {name:'Corinthians',short:'COR',city:'São Paulo',uf:'SP',stadium:'Neo Química Arena',color:'#ededed',ink:'#171717',level:73},
-  {name:'Palmeiras',short:'PAL',city:'São Paulo',uf:'SP',stadium:'Nubank Parque',color:'#117249',ink:'#fff',level:73}
+  {name:'Palmeiras',short:'PAL',city:'São Paulo',uf:'SP',stadium:'Nubank Parque',color:'#117249',ink:'#fff',level:73},
+  {name:'Athletico-PR',short:'CAP',city:'Curitiba',uf:'PR',stadium:'Arena da Baixada',color:'#a91429',ink:'#fff'},
+  {name:'Santos',short:'SAN',city:'Santos',uf:'SP',stadium:'Vila Belmiro',color:'#f4f4f4',ink:'#171717'}
 ];
 const positions = ['GOL','LD','LE','ZAG','VOL','MC','ME','MD','MEI','PE','PD','ATA'];
 // Ordem dos nomes por posição define a escalação inicial e os níveis do simulador.
@@ -195,6 +203,72 @@ const rosterAdditions=[
   [{name:'Felipe Longo',roles:['GOL'],level:68},{name:'Gabriel Paulista',roles:['ZAG'],level:75}],
   []
 ];
+const addedClubs2026=[
+  [
+    {"id":0,"name":"Mycael","roles":["GOL"],"level":79},
+    {"id":1,"name":"Santos","roles":["GOL"],"level":76},
+    {"id":2,"name":"João Dantas","roles":["ZAG"],"level":74},
+    {"id":3,"name":"Felipe Aguirre","roles":["ZAG"],"level":79},
+    {"id":4,"name":"Lucas Esquivel","roles":["LE","ME","ZAG"],"level":80},
+    {"id":5,"name":"Gastón Benavídez","roles":["LD","MD"],"level":78},
+    {"id":6,"name":"Gilberto Moraes","roles":["LD","MD","ZAG"],"level":76},
+    {"id":7,"name":"Gilberto Júnior","roles":["LD","MD"],"level":70},
+    {"id":8,"name":"Léo","roles":["ZAG","LE"],"level":76},
+    {"id":9,"name":"Léo Derik","roles":["LE","ME"],"level":69},
+    {"id":10,"name":"Arthur Dias","roles":["ZAG"],"level":73},
+    {"id":11,"name":"Carlos Terán","roles":["ZAG"],"level":75},
+    {"id":12,"name":"Claudinho","roles":["LD","MD"],"level":73},
+    {"id":13,"name":"Jadson","roles":["VOL","MC"],"level":78},
+    {"id":14,"name":"Luiz Gustavo","roles":["VOL","MC","ZAG"],"level":78},
+    {"id":15,"name":"Juan Portilla","roles":["VOL","MC"],"level":77},
+    {"id":16,"name":"João Cruz","roles":["MC","MEI","MD"],"level":76},
+    {"id":17,"name":"Felipinho","roles":["VOL","MC"],"level":74},
+    {"id":18,"name":"Bruno Zapelli","roles":["MEI","MC"],"level":80},
+    {"id":19,"name":"Dudu","roles":["MEI","MC","PD"],"level":72},
+    {"id":20,"name":"Diogo Riquelme","roles":["VOL","MC"],"level":69},
+    {"id":21,"name":"Steven Mendoza","roles":["PE","ME","ATA"],"level":80},
+    {"id":22,"name":"Kerwin Vargas","roles":["PD","MD","PE","ATA"],"level":79},
+    {"id":23,"name":"Leozinho","roles":["PD","PE","MD","MEI"],"level":74},
+    {"id":24,"name":"Kevin Viveros","roles":["ATA"],"level":86},
+    {"id":25,"name":"Jorge Rivaldo","roles":["ATA","PE","PD"],"level":73},
+    {"id":26,"name":"Renan Peixoto","roles":["ATA"],"level":70},
+    {"id":27,"name":"Felipe Chiqueti","roles":["PE","PD","ME"],"level":69},
+    {"id":28,"name":"Bruno Baldini","roles":["ATA","PE"],"level":67},
+    {"id":29,"name":"Alemão","roles":["ATA"],"level":69}
+  ],
+  [
+    {"id":0,"name":"Diógenes","roles":["GOL"],"level":76},
+    {"id":1,"name":"Gabriel Brazão","roles":["GOL"],"level":81},
+    {"id":2,"name":"João Paulo","roles":["GOL"],"level":77},
+    {"id":3,"name":"Rodinei","roles":["LD","MD"],"level":81},
+    {"id":4,"name":"João Ananias","roles":["ZAG"],"level":70},
+    {"id":5,"name":"João Alencar","roles":["ZAG"],"level":74},
+    {"id":6,"name":"Lucas Veríssimo","roles":["ZAG"],"level":79},
+    {"id":7,"name":"Willian Arão","roles":["VOL","ZAG","MC"],"level":79},
+    {"id":8,"name":"Luan Peres","roles":["ZAG","LE"],"level":78},
+    {"id":9,"name":"Gonzalo Escobar","roles":["LE","ME"],"level":75},
+    {"id":10,"name":"Igor Vinícius","roles":["LD","MD"],"level":74},
+    {"id":11,"name":"Vini Lira","roles":["LE","ME"],"level":69},
+    {"id":12,"name":"Arthur Melo","roles":["MC","VOL"],"level":81},
+    {"id":13,"name":"Gustavinho","roles":["MC","VOL","MEI"],"level":74},
+    {"id":14,"name":"Gabriel Menino","roles":["MC","VOL","LD"],"level":76},
+    {"id":15,"name":"Gabriel Bontempo","roles":["MC","MEI","PD"],"level":77},
+    {"id":16,"name":"Christian Oliva","roles":["VOL","MC"],"level":75},
+    {"id":17,"name":"João Schmidt","roles":["VOL","MC"],"level":76},
+    {"id":18,"name":"Lima","roles":["MC","MEI","MD"],"level":75},
+    {"id":19,"name":"Thaciano","roles":["MC","MEI","ATA"],"level":74},
+    {"id":20,"name":"Miguelito","roles":["MEI","PD"],"level":74},
+    {"id":21,"name":"Benjamín Rollheiser","roles":["MEI","PD","MD"],"level":77},
+    {"id":22,"name":"Álvaro Barreal","roles":["ME","PE","MC","LE"],"level":78},
+    {"id":23,"name":"Neymar","roles":["MEI","PE","ATA"],"level":89},
+    {"id":24,"name":"Gabigol","roles":["ATA"],"level":84},
+    {"id":25,"name":"Everton Cebolinha","roles":["PE","ME","PD"],"level":82},
+    {"id":26,"name":"Rony","roles":["ATA","PD","PE"],"level":76},
+    {"id":27,"name":"Gustavo Caballero","roles":["PE","PD"],"level":72},
+    {"id":28,"name":"Moisés","roles":["PE","ME","ATA"],"level":75},
+    {"id":29,"name":"Davi Fernandes","roles":["ATA","PE"],"level":68}
+  ]
+];
 const roster = squads2026.map((squad,club) => squad.flatMap((names,position) =>
   names.map((name,index) => ({
     id:position*100+index,
@@ -202,7 +276,7 @@ const roster = squads2026.map((squad,club) => squad.flatMap((names,position) =>
     name:({Vina:'Matías Viña',Guilherme:'Gui Negão','João Pedro':'João Pedro Tchoca'})[name]||name,
     level:ratings2026[club][position][index]
   }))
-).concat(rosterAdditions[club].map((player,index)=>({...player,id:500+index}))));
+).concat(rosterAdditions[club].map((player,index)=>({...player,id:500+index})))).concat(addedClubs2026);
 // Vínculos do recorte 2026-12-25, conferidos no registro de atletas por clube.
 // Uma súmula com as duas equipes apenas indica participação no jogo. Valide a identidade
 // no registro do clube ou em uma fonte de contratação antes de incluir o jogador.
@@ -214,7 +288,71 @@ const membershipSources=[
   "https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20002",
   "https://ge.globo.com/futebol/times/cruzeiro/noticia/2026/08/06/cruzeiro-anuncia-joao-costa-ex-corinthians-e-roma.ghtml"
 ];
+membershipSources.push(
+  'https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20052',
+  'https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20008'
+);
 const rosterMembership=[
+  ["CAP",0,"Mycael","Mycael Pontes Moreira",5],
+  ["CAP",1,"Santos","Aderbar Melo dos Santos Neto",5],
+  ["CAP",2,"João Dantas","Joao Vitor Silva Dantas de Oliveira",5],
+  ["CAP",3,"Felipe Aguirre","Juan Felipe Aguirre Tabares",5],
+  ["CAP",4,"Lucas Esquivel","Lucas Angel Esquivel",5],
+  ["CAP",5,"Gastón Benavídez","Gaston Americo Benavidez",5],
+  ["CAP",6,"Gilberto Moraes","Gilberto Moraes Junior",5],
+  ["CAP",7,"Gilberto Júnior","Gilberto Junior Leite dos Santos",5],
+  ["CAP",8,"Léo","Leonardo Pinheiro da Conceicao",5],
+  ["CAP",9,"Léo Derik","Leonardo Derik Dias Goncalves",5],
+  ["CAP",10,"Arthur Dias","Arthur dos Santos Barbosa Dias",5],
+  ["CAP",11,"Carlos Terán","Carlos Teran Diaz",5],
+  ["CAP",12,"Claudinho","Claudio Henrique de Jesus Passos",5],
+  ["CAP",13,"Jadson","Jadson Alves dos Santos",5],
+  ["CAP",14,"Luiz Gustavo","Luiz Gustavo Dias",5],
+  ["CAP",15,"Juan Portilla","Juan Camilo Portilla Orozco",5],
+  ["CAP",16,"João Cruz","João Victor Machado Cruz",5],
+  ["CAP",17,"Felipinho","Antonio Feliphe Costa Silva",5],
+  ["CAP",18,"Bruno Zapelli","Bruno Zapelli",5],
+  ["CAP",19,"Dudu","Eduardo Kogitzki Anastacio",5],
+  ["CAP",20,"Diogo Riquelme","Diogo Riquelme Rivas do Nascimento",5],
+  ["CAP",21,"Steven Mendoza","John Steven Mendoza Valencia",5],
+  ["CAP",22,"Kerwin Vargas","Kerwin Andres Calderon Vargas",5],
+  ["CAP",23,"Leozinho","Leonardo Caetano Silva",5],
+  ["CAP",24,"Kevin Viveros","Kevin Estiben Viveros Rodallega",5],
+  ["CAP",25,"Jorge Rivaldo","Jorge Luis Rivaldo Pinto",5],
+  ["CAP",26,"Renan Peixoto","Renan Peixoto Nepomuceno",5],
+  ["CAP",27,"Felipe Chiqueti","Felipe Chiqueti Bandeira",5],
+  ["CAP",28,"Bruno Baldini","Bruno Gonçalves Baldini",5],
+  ["CAP",29,"Alemão","Kauan Felipe Klisman Rocha",5],
+  ["SAN",0,"Diógenes","Diogenes Vinicius da Silva",6],
+  ["SAN",1,"Gabriel Brazão","Gabriel Nascimento Resende Brazao",6],
+  ["SAN",2,"João Paulo","Joao Paulo Silva Martins",6],
+  ["SAN",3,"Rodinei","Rodinei Marcelo de Almeida",6],
+  ["SAN",4,"João Ananias","João Paulo Ananias Bento",6],
+  ["SAN",5,"João Alencar","João Alencar Santos Paes da Costa",6],
+  ["SAN",6,"Lucas Veríssimo","Lucas Verissimo da Silva",6],
+  ["SAN",7,"Willian Arão","Willian Souza Arao da Silva",6],
+  ["SAN",8,"Luan Peres","Luan Peres Petroni",6],
+  ["SAN",9,"Gonzalo Escobar","Gonzalo Daniel Escobar",6],
+  ["SAN",10,"Igor Vinícius","Igor Vinicius de Souza",6],
+  ["SAN",11,"Vini Lira","Vinícius Rodrigues Lira",6],
+  ["SAN",12,"Arthur Melo","Arthur Henrique Ramos de Oliveira Melo",6],
+  ["SAN",13,"Gustavinho","Gustavo Henrique Pereira",6],
+  ["SAN",14,"Gabriel Menino","Gabriel Vinicius Menino",6],
+  ["SAN",15,"Gabriel Bontempo","Gabriel Morais Silva Bontempo",6],
+  ["SAN",16,"Christian Oliva","Christian Gabriel Oliva Gimenez",6],
+  ["SAN",17,"João Schmidt","Joao Felipe Schmidt Urbano",6],
+  ["SAN",18,"Lima","Vinicius Moreira de Lima",6],
+  ["SAN",19,"Thaciano","Thaciano Mickael da Silva",6],
+  ["SAN",20,"Miguelito","Miguel Angel Terceros Acuna",6],
+  ["SAN",21,"Benjamín Rollheiser","Benjamin Rollheiser",6],
+  ["SAN",22,"Álvaro Barreal","Alvaro Martin Barreal",6],
+  ["SAN",23,"Neymar","Neymar da Silva Santos Junior",6],
+  ["SAN",24,"Gabigol","Gabriel Barbosa Almeida",6],
+  ["SAN",25,"Everton Cebolinha","Everton Sousa Soares",6],
+  ["SAN",26,"Rony","Ronielson da Silva Barbosa",6],
+  ["SAN",27,"Gustavo Caballero","Gustavo Ruben Caballero Gonzalez",6],
+  ["SAN",28,"Moisés","Moises Vieira da Veiga",6],
+  ["SAN",29,"Davi Fernandes","Davi Fernandes Cavalcante Ribeiro",6],
   ["CRU",0,"Cássio","Cassio Ramos",0],
   ["CRU",1,"Léo Aragão","Leonardo de Aragão Carvalho",0],
   ["CRU",2,"Vitor Lamounier","Vitor Lamounier Rego",0],
@@ -361,7 +499,7 @@ function validateRoster(teams=roster,memberships=rosterMembership){
       byClubId.delete(key);
     }
   }
-  if(byClubId.size)throw Error('Vínculos sem jogador correspondente no elenco.');
+  if(teams.length!==clubs.length||byClubId.size)throw Error('Vínculos sem jogador correspondente no elenco.');
 }
 validateRoster();
 const backFour=['LD','ZAG','ZAG','LE'];
@@ -372,6 +510,7 @@ const formations={
   '4-2-3-1':[['GOL'],backFour,['VOL','VOL'],['PD','MEI','PE'],['ATA']],
   '4-1-4-1':[['GOL'],backFour,['VOL'],['MD','MC','MC','ME'],['ATA']],
   '4-3-1-2':[['GOL'],backFour,['MC','VOL','MC'],['MEI'],['ATA','ATA']],
+  '3-4-2-1':[['GOL'],['ZAG','ZAG','ZAG'],['MD','VOL','MC','ME'],['PD','PE'],['ATA']],
   '3-4-3':[['GOL'],['ZAG','ZAG','ZAG'],['MD','VOL','MC','ME'],['PD','ATA','PE']],
   '5-3-2':[['GOL'],['LD','ZAG','ZAG','ZAG','LE'],['VOL','MC','MEI'],['ATA','ATA']],
   '5-4-1':[['GOL'],['LD','ZAG','ZAG','ZAG','LE'],['MD','VOL','MC','ME'],['ATA']]
@@ -380,13 +519,17 @@ const clubDefaults=[
   {formation:'4-2-3-1',names:['Otávio','William','Fabrício Bruno','Jonathan Jesus','Gabriel Rojas','Lucas Romero','Gerson','Keny Arroyo','Matheus Pereira','Bruno Rodrigues','Kaio Jorge']},
   {formation:'4-2-3-1',names:['Agustín Rossi','Varela','Léo Ortiz','Léo Pereira','Alex Sandro','Erick Pulgar','Jorginho','Jorge Carrascal','Arrascaeta','Samuel Lino','Pedro']},
   {formation:'4-3-3',names:['Hugo Souza','Matheuzinho','João Pedro Tchoca','Gustavo Henrique','Fabrizio Angileri','Raniele','Breno Bidon','Rodrigo Garro','Kaio César','Yuri Alberto','Matheus Bidu']},
-  {formation:'3-4-3',names:['Carlos Miguel','Alexander Barboza','Gustavo Gómez','Murilo','Agustín Giay','Marlon Freitas','Lucas Evangelista','Arthur Gabriel','Jhon Arias','Flaco López','Ramón Sosa']}
+  {formation:'3-4-3',names:['Carlos Miguel','Alexander Barboza','Gustavo Gómez','Murilo','Agustín Giay','Marlon Freitas','Lucas Evangelista','Arthur Gabriel','Jhon Arias','Flaco López','Ramón Sosa']},
+  {formation:'3-4-2-1',names:['Mycael','João Dantas','Felipe Aguirre','Lucas Esquivel','Gastón Benavídez','Jadson','João Cruz','Steven Mendoza','Kerwin Vargas','Bruno Zapelli','Kevin Viveros']},
+  {formation:'4-2-3-1',names:['Diógenes','Rodinei','João Ananias','Willian Arão','Luan Peres','Gustavinho','Arthur Melo','Gabriel Bontempo','Neymar','Everton Cebolinha','Gabigol']}
 ];
 const startingRoles=[
   {},
   {'Jorge Carrascal':'PD','Jorginho':'VOL'},
   {'Matheus Bidu':'PE'},
-  {'Lucas Evangelista':'MC'}
+  {'Lucas Evangelista':'MC'},
+  {'Bruno Zapelli':'PE','Steven Mendoza':'ME'},
+  {'Gustavinho':'VOL'}
 ];
 for(const [club,roles] of startingRoles.entries()){
   for(const [name,role] of Object.entries(roles)){
@@ -397,11 +540,26 @@ for(const [club,roles] of startingRoles.entries()){
 const substitutionLimit=5;
 const tactics={'Retranca':-2,'Defensiva':-1,'Equilibrada':0,'Ofensiva':1,'Ataque insano':2};
 const fixtures = [[[0,1],[2,3]],[[2,0],[1,3]],[[0,3],[1,2]]];
-const schedule = [...fixtures,...fixtures.map(round=>round.map(([h,a])=>[a,h]))];
+const homeAndAway=firstLeg=>[...firstLeg,...firstLeg.map(round=>round.map(([h,a])=>[a,h]))];
+const legacySchedule=homeAndAway(fixtures);
+function roundRobin(teams){
+  const order=[...teams];
+  const rounds=Array.from({length:order.length-1},(_,round)=>{
+    const games=Array.from({length:order.length/2},(_,pair)=>{
+      const sides=[order[pair],order[order.length-1-pair]];
+      return (round+pair)%2?sides.reverse():sides;
+    });
+    order.splice(1,0,order.pop());
+    return games;
+  });
+  return homeAndAway(rounds);
+}
+const expandedSchedule=roundRobin(clubs.map((_,id)=>id));
+const scheduleFor=career=>career.league==='six'?expandedSchedule:legacySchedule;
 const app = document.querySelector('#app');
 const saveKey='futiba-careers-v2';
 const legacySaveKey='futiba-elencos-2026-v1';
-let state, tab='elenco', saved=true, switching=false, timer, selectedSlot=0, swapFrom=null;
+let state, tab='elenco', saved=true, switching=false, timer, selectedSlot=0, swapFrom=null, deleteCareerId=null;
 let collection={active:null,speed:1,careers:[]};
 try{
   const current=JSON.parse(localStorage.getItem(saveKey));
@@ -427,6 +585,7 @@ function openCareers(){
   swapFrom=null;
   collection.active=null;
   state=undefined;
+  deleteCareerId=null;
   switching=false;
   save();render();
 }
@@ -531,7 +690,7 @@ function start(club,name=''){
   let unique=base, suffix=2;
   while(collection.careers.some(career=>career.name===unique))unique=base+' '+suffix++;
   const id=String(Math.max(0,...collection.careers.map(career=>Number(career.id)||0))+1);
-  const career={id,name:unique,state:{club,positionSchema:1,rosterRevision:1,formation,tactic:'Equilibrada',
+  const career={id,name:unique,state:{club,league:'six',positionSchema:1,rosterRevision:1,formation,tactic:'Equilibrada',
     lineup:defaultLineup(club),rounds:[]}};
   collection.careers.push(career);
   loadCareer(id);
@@ -589,7 +748,7 @@ function availableLineup(club,formation,preferred=defaultLineup(club,formation))
   return lineup;
 }
 function pointsTable(){
-  const rows=clubs.map((_,id)=>({id,p:0,j:0,v:0,e:0,d:0,gf:0,ga:0}));
+  const rows=clubs.slice(0,state.league==='six'?clubs.length:4).map((_,id)=>({id,p:0,j:0,v:0,e:0,d:0,gf:0,ga:0}));
   for(const round of state.rounds) for(const m of round){
     for(const [id,gf,ga] of [[m.h,m.hg,m.ag],[m.a,m.ag,m.hg]]){
       const r=rows[id]; r.j++; r.gf+=gf; r.ga+=ga;
@@ -652,7 +811,7 @@ function simulateScore(h,a,rng,lineup=availableLineup(state.club,state.formation
 function beginMatch(rng=Math.random){
   if(state.live)return;
   swapFrom=null;
-  const next=schedule[state.rounds.length];
+  const next=scheduleFor(state)[state.rounds.length];
   if(!next)return;
   const lineup=availableLineup(state.club,state.formation,state.lineup);
   if(lineup.includes(null))return;
@@ -750,7 +909,7 @@ function playerOptions(players,role,active){
     const list=players.filter(player=>isRecommended(player,role)===recommended)
       .sort((a,b)=>positionLevel(b,role)-positionLevel(a,role));
     return list.length?'<optgroup label="'+label+'">'+list.map(player=>
-      option(player.id,player.name+' · '+player.roles.join('/')+' · '+player.level,active)
+      option(player.id,player.name+' · '+player.roles.join('/')+' · '+positionLevel(player,role),active)
     ).join('')+'</optgroup>':'';
   };
   return group('Recomendados para '+role,true)+group('Fora de posição',false);
@@ -1036,7 +1195,7 @@ function renderResult(header,match){
     const values=match.stats.map(side=>side[key]+(key==='possession'?'%':''));
     return '<div class="stat-row"><b>'+values[0]+'</b><span>'+label+'</span><b>'+values[1]+'</b></div>';
   }).join('');
-  const done=state.rounds.length>=schedule.length;
+  const done=state.rounds.length>=scheduleFor(state).length;
   app.innerHTML=header+'<section class="hero"><h1 id="final-heading" tabindex="-1">Fim de partida</h1>'+
     '<div class="match-row result-teams">'+highlight(match.h,'home')+'<b class="result">'+match.hg+' × '+match.ag+'</b>'+highlight(match.a,'away')+'</div>'+
     '</section><section><h2>Gols e cartões</h2><div class="summary-grid">'+
@@ -1100,19 +1259,24 @@ function seasonSummary(rows){
     '<section><h2>Classificação final</h2>'+standingsTable(rows)+'</section><div class="kickoff"><button class="primary" data-action="switch">Nova carreira</button></div>';
 }
 function render(){
-  const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.9</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
+  const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.10</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
   if(!switching&&!state&&collection.careers.length){
-    const list=collection.careers.map(career=>'<button data-career="'+career.id+'"><div>'+clubLabel(career.state.club)+
-      '<strong class="career-name">'+escapeText(career.name)+'</strong></div><small>'+
-      (career.state.rounds.length>=schedule.length?'Temporada encerrada':career.state.live?
-        'Partida em andamento · rodada '+(career.state.rounds.length+1):'Rodada '+(career.state.rounds.length+1))+
-      '</small></button>').join('');
+    const list=collection.careers.map(career=>{
+      const name=escapeText(career.name);
+      const progress=career.state.rounds.length>=scheduleFor(career.state).length?'Temporada encerrada':career.state.live?
+        'Partida em andamento · rodada '+(career.state.rounds.length+1):'Rodada '+(career.state.rounds.length+1);
+      return '<div class="career-entry"><button data-career="'+career.id+'"><div>'+clubLabel(career.state.club)+
+        '<strong class="career-name">'+name+'</strong></div><small>'+progress+'</small></button>'+
+        '<button class="career-delete" data-delete-career="'+career.id+'" aria-label="Excluir '+name+'">🗑</button>'+
+        (deleteCareerId===career.id?'<div class="career-delete-confirm"><p>Excluir '+name+' e todo o progresso?</p>'+
+        '<button data-action="cancel-delete">Cancelar</button> <button data-action="confirm-delete">Excluir carreira</button></div>':'')+'</div>';
+    }).join('');
     app.innerHTML=header+'<section><h1>Carreiras</h1><div class="picker">'+list+
       '</div><div class="kickoff"><button class="primary" data-action="new-career">Nova carreira</button></div></section>';
     return;
   }
   if(!state||switching){
-    app.innerHTML=header+'<section><h1>Escolha seu time aí, professor.</h1><p>Escolha seu clube para disputar seis rodadas com jogadores da reta final de 2026.</p><div class="career-field"><label for="career-name">Nome da carreira <small>· opcional</small></label><input id="career-name" maxlength="45" placeholder="Ex.: Rumo ao título"></div><div class="picker">'+clubs.map((c,i)=>'<button data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+(switching?'<button data-action="cancel">'+(state?'Voltar à carreira':'Voltar às carreiras')+'</button>':'')+'</section>';
+    app.innerHTML=header+'<section><h1>Escolha seu time aí, professor.</h1><p>Escolha seu clube para disputar dez rodadas com jogadores da reta final de 2026.</p><div class="career-field"><label for="career-name">Nome da carreira <small>· opcional</small></label><input id="career-name" maxlength="45" placeholder="Ex.: Rumo ao título"></div><div class="picker">'+clubs.map((c,i)=>'<button data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+(switching?'<button data-action="cancel">'+(state?'Voltar à carreira':'Voltar às carreiras')+'</button>':'')+'</section>';
     return;
   }
   if(state.live){renderLive(header);return;}
@@ -1122,6 +1286,7 @@ function render(){
   }
   const rows=pointsTable();
   const round=state.rounds.length;
+  const schedule=scheduleFor(state);
   const lastRound=state.rounds.at(-1);
   const latest=lastRound&&matchForClub(lastRound);
   const next=schedule[round]?.find(pair=>pair.includes(state.club));
@@ -1149,8 +1314,14 @@ app.addEventListener('click',event=>{
   const b=event.target.closest('button'); if(!b)return;
   if(b.dataset.club!==undefined)start(Number(b.dataset.club),app.querySelector('#career-name')?.value||'');
   if(b.dataset.career!==undefined)loadCareer(b.dataset.career);
+  if(b.dataset.deleteCareer!==undefined){deleteCareerId=b.dataset.deleteCareer;render();}
+  if(b.dataset.action==='cancel-delete'){deleteCareerId=null;render();}
+  if(b.dataset.action==='confirm-delete'&&deleteCareerId!==null&&!state){
+    collection.careers=collection.careers.filter(career=>career.id!==deleteCareerId);
+    deleteCareerId=null;save();render();
+  }
   if(b.dataset.action==='careers')openCareers();
-  if(b.dataset.action==='new-career'){switching=true;render();}
+  if(b.dataset.action==='new-career'){deleteCareerId=null;switching=true;render();}
   if(b.dataset.tab){tab=b.dataset.tab;render();app.querySelector('[aria-current=true]').focus();}
   if(b.dataset.pitch!==undefined)pickSlot(Number(b.dataset.pitch));
 
