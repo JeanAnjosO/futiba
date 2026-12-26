@@ -1,6 +1,6 @@
-import { roster } from './roster.js';
-import { positionLevel, squadStatistics } from './engine.js?v=1.14';
-import { playerProfile, profileSnapshot, strengths } from './profiles.js';
+import { roster } from './roster.js?v=1.15';
+import { positionLevel, squadStatistics } from './engine.js?v=1.15';
+import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.15';
 
 const groups=[
   ['Goleiros',['GOL']],

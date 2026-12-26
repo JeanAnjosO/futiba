@@ -1,5 +1,5 @@
-import { playerProfile } from './profiles.js';
-import { clubs, roster, formations, clubDefaults } from './roster.js';
+import { playerProfile } from './profiles.js?v=1.15';
+import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.15';
 
 export function matchForClub(round,club){
   return round.find(match=>match.h===club||match.a===club);
@@ -141,8 +141,8 @@ function sideProfile(state,club,lineup,events,selection=false){
   };
   return {
     overall:overall-(11-players.length)*4,
-    attack:unit(attackRoles,['scorer','aerial','longShot','pace','dribble'])-(11-players.length)*3,
-    defense:unit(['GOL',...defenseRoles],['aerial','interception','tackle','agility','wall','sweeper'])-(11-players.length)*3,
+    attack:unit(attackRoles,['scorer','heading','longShot','pace','dribble'])-(11-players.length)*3,
+    defense:unit(['GOL',...defenseRoles],['aerialDefense','interception','tackle','agility','wall','sweeper'])-(11-players.length)*3,
     midfield:unit(midfieldRoles,['longPass','playmaker','distribution','dribble'])-reds.size*2
   };
 }
@@ -245,8 +245,8 @@ function makeEvents(state,match,rng,lineup=state.lineup,elapsed=0,prior=[]){
       const at=minute();
       if(freeKick&&draw<(hasTrait(freeKick,'freeKick')?.13:.09))add([freeKick],'goal','marca de falta!',at);
       else if(draw<.28){
-        const headers=outfield.filter(player=>player.id!==corner?.id&&(player.roles.includes('ATA')||player.roles.includes('ZAG')||hasTrait(player,'aerial')));
-        const aerial=headers.filter(player=>hasTrait(player,'aerial'));
+        const headers=outfield.filter(player=>player.id!==corner?.id&&(player.roles.includes('ATA')||player.roles.includes('ZAG')||hasTrait(player,'heading')));
+        const aerial=headers.filter(player=>hasTrait(player,'heading'));
         add(aerial.length&&rng()<.55?aerial:headers.length?headers:eligible,'goal',corner?'marca de cabeça, após escanteio de '+corner.name+'!':'marca de cabeça!',at);
         if(corner){
           events.at(-1).setPiece='corner';

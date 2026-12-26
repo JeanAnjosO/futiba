@@ -1,3 +1,6 @@
+import { playerProfile } from './profiles.js?v=1.15';
+import { pilotRatings, marketRating, calculateOverall } from './ratings.js?v=1.15';
+
 const clubs = [
   {name:'Cruzeiro',short:'CRU',city:'Belo Horizonte',uf:'MG',stadium:'Mineirão',level:73},
   {name:'Flamengo',short:'FLA',city:'Rio de Janeiro',uf:'RJ',stadium:'Maracanã',level:73},
@@ -410,6 +413,22 @@ for(const [club,roles] of startingRoles.entries()){
   for(const [name,role] of Object.entries(roles)){
     const player=roster[club].find(candidate=>candidate.name===name);
     if(!player.roles.includes(role))player.roles.push(role);
+  }
+}
+
+const marketPeers=roster.flatMap((team,club)=>team.map(player=>{
+  const profile=playerProfile(club,player);
+  return {role:player.roles[0],age:profile.age??Infinity,value:profile.marketValue};
+}));
+
+for(const [club,team] of roster.entries()){
+  for(const player of team){
+    const performance=pilotRatings[club][player.name];
+    if(performance===undefined)continue;
+    const profile=playerProfile(club,player);
+    const role=player.roles[0];
+    const market=marketRating(role,profile.age,profile.marketValue,marketPeers);
+    player.level=calculateOverall(role,{},market,performance);
   }
 }
 
