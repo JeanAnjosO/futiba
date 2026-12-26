@@ -130,7 +130,7 @@ const squads2026 = [
   [
     ['Cássio','Léo Aragão','Vitor Lamounier','Otávio'],
     ['Fabrício Bruno','Lucas Villalba','Vina','Kauã Moraes','Fagner','William','Jonathan Jesus','João Marcelo','Felipe de Morais'],
-    ['Matheus Pereira','Gerson','Lucas Romero','Matheus Henrique','Lucas Silva','Zé Lucas','João Bezerra'],
+    ['Matheus Pereira','Gerson','Lucas Romero','Matheus Henrique','Lucas Silva','Zé Lucas'],
     ['Kaio Jorge','Luciano Rodríguez','Gabriel Pec','Keny Arroyo','Luis Sinisterra','Neiser Villarreal','Wanderson','Bruno Rodrigues','Marquinhos','Kaique Kenji','João Costa']
   ],
   // Flamengo: súmula contra a Chapecoense e desfalques confirmados.
@@ -157,7 +157,7 @@ const squads2026 = [
 ];
 // Notas de jogo em escala brasileira, na mesma ordem dos elencos por posição.
 const ratings2026 = [
-  [[78,68,62,66],[81,76,74,72,71,75,73,74,65],[88,82,79,78,74,72,65],[85,76,78,75,76,72,72,72,70,67,67]],
+  [[78,68,62,66],[81,76,74,72,71,75,73,74,65],[88,82,79,78,74,72],[85,76,78,75,76,72,72,72,70,67,67]],
   [[83,72,68],[83,86,77,76,78,75,75,77],[87,83,81,84,79,79,77,73],[88,86,79,77,77,69]],
   [[81,65],[76,75,74,75,74,71,72,69],[82,80,77,75,75,74,74,71,68,71,69],[82,83,77,73,75,71,68,67]],
   [[83,71,64],[85,81,77,81,82,77,76,74,69,72],[83,80,85,80,77,75,69,68,66],[85,84,81,82,78,67,65]]
@@ -166,7 +166,7 @@ const roles2026 = [
   [
     ['GOL','GOL','GOL','GOL'],
     ['ZAG','ZAG LE','LE ME','LD MD','LD','LD MD LE','ZAG','ZAG','MD PD MEI MC'],
-    ['MEI MC PD','MC MEI VOL','VOL MC','MC VOL','VOL MC','VOL MC','MC VOL MEI'],
+    ['MEI MC PD','MC MEI VOL','VOL MC','MC VOL','VOL MC','VOL MC'],
     ['ATA','ATA PD','PD MD PE','PD MD PE','PE ME PD','ATA PE','PE ME PD','PE ATA PD','PD MD PE','ATA PE','PE PD ME']
   ],
   [
@@ -203,6 +203,167 @@ const roster = squads2026.map((squad,club) => squad.flatMap((names,position) =>
     level:ratings2026[club][position][index]
   }))
 ).concat(rosterAdditions[club].map((player,index)=>({...player,id:500+index}))));
+// Vínculos do recorte 2026-12-25, conferidos no registro de atletas por clube.
+// Uma súmula com as duas equipes apenas indica participação no jogo. Valide a identidade
+// no registro do clube ou em uma fonte de contratação antes de incluir o jogador.
+// Inclua o clube de destino apenas quando a mudança já tiver efeito no recorte.
+const membershipSources=[
+  "https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/59849",
+  "https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20016?tab=atletas",
+  "https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20001",
+  "https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20002",
+  "https://ge.globo.com/futebol/times/cruzeiro/noticia/2026/08/06/cruzeiro-anuncia-joao-costa-ex-corinthians-e-roma.ghtml"
+];
+const rosterMembership=[
+  ["CRU",0,"Cássio","Cassio Ramos",0],
+  ["CRU",1,"Léo Aragão","Leonardo de Aragão Carvalho",0],
+  ["CRU",2,"Vitor Lamounier","Vitor Lamounier Rego",0],
+  ["CRU",3,"Otávio","Otavio Eleodoro Rezende Costa",0],
+  ["CRU",100,"Fabrício Bruno","Fabricio Bruno Soares de Faria",0],
+  ["CRU",101,"Lucas Villalba","Lucas Hernan Villalba",0],
+  ["CRU",102,"Matías Viña","Matias Nicolas Viña Susperreguy",0],
+  ["CRU",103,"Kauã Moraes","Kauã Moraes Silva",0],
+  ["CRU",104,"Fagner","Fagner Conserva Lemos",0],
+  ["CRU",105,"William","William de Asevedo Furtado",0],
+  ["CRU",106,"Jonathan Jesus","Jonathan de Jesus Alves",0],
+  ["CRU",107,"João Marcelo","Joao Marcelo Messias Ferreira",0],
+  ["CRU",108,"Felipe de Morais","Felipe de Morais Barbosa Penna dos Santos",0],
+  ["CRU",200,"Matheus Pereira","Matheus Fellipe Costa Pereira",0],
+  ["CRU",201,"Gerson","Gerson Santos da Silva",0],
+  ["CRU",202,"Lucas Romero","Lucas Daniel Romero",0],
+  ["CRU",203,"Matheus Henrique","Matheus Henrique de Souza",0],
+  ["CRU",204,"Lucas Silva","Lucas Silva Borges",0],
+  ["CRU",205,"Zé Lucas","Jose Lucas Gomes da Silva",0],
+  ["CRU",300,"Kaio Jorge","Kaio Jorge Pinto Ramos",0],
+  ["CRU",301,"Luciano Rodríguez","Luciano Rodriguez Rosales",0],
+  ["CRU",302,"Gabriel Pec","Gabriel Fortes Chaves",0],
+  ["CRU",303,"Keny Arroyo","Keny Alexander Arroyo Alvarado",0],
+  ["CRU",304,"Luis Sinisterra","Luis Fernando Sinisterra Lucumi",0],
+  ["CRU",305,"Neiser Villarreal","Neiser David Villareal Quinones",0],
+  ["CRU",306,"Wanderson","Wanderson Maciel Sousa Campos",0],
+  ["CRU",307,"Bruno Rodrigues","Bruno Rafael Rodrigues do Nascimento",0],
+  ["CRU",308,"Marquinhos","Marcus Vinicius Oliveira Alencar",0],
+  ["CRU",309,"Kaique Kenji","Kaique Kenji Takamura Correa",0],
+  ["CRU",310,"João Costa","João Francisco Nóbrega Costa",4],
+  ["CRU",500,"Gabriel Rojas","GABRIEL HERNAN ROJAS",0],
+  ["CRU",501,"Wesley","Wesley Gassova Ribeiro Teixeira",0],
+  ["CRU",502,"Gustavo Alves","Gustavo Alves Inacio",0],
+  ["CRU",503,"Vitão","Vitor Hugo de Oliveira Costa",0],
+  ["CRU",504,"João Gabriel","João Gabriel E Costa Cesco",0],
+  ["FLA",0,"Agustín Rossi","Agustin Daniel Rossi",1],
+  ["FLA",1,"Andrew","Andrew Nathan Vasconcelos de Araujo",1],
+  ["FLA",2,"Dyogo Alves","Francisco Dyogo Bento Alves",1],
+  ["FLA",100,"Léo Ortiz","Leonardo Rech Ortiz",1],
+  ["FLA",101,"Léo Pereira","Leonardo Pereira",1],
+  ["FLA",102,"Varela","Guillermo Varela Olivera",1],
+  ["FLA",103,"Alex Sandro","Alex Sandro Lobo Silva",1],
+  ["FLA",104,"Danilo","Danilo Luiz da Silva",1],
+  ["FLA",105,"Emerson Royal","Emerson Aparecido Leite de Souza Junior",1],
+  ["FLA",106,"Ayrton Lucas","Ayrton Lucas Dantas de Medeiros",1],
+  ["FLA",107,"Vitão","Vitor Eduardo da Silva Matos",1],
+  ["FLA",200,"Arrascaeta","Giorgian Daniel de Arrascaeta Benedetti",1],
+  ["FLA",201,"Jorginho","Jorge Luiz Frello Filho",1],
+  ["FLA",202,"Erick Pulgar","Erick Antonio Pulgar Farfan",1],
+  ["FLA",203,"Lucas Paquetá","Lucas Tolentino Coelho de Lima",1],
+  ["FLA",204,"Nicolás de la Cruz","Diego Nicolas de La Cruz Arcosa",1],
+  ["FLA",205,"Jorge Carrascal","Jorge Andres Carrascal Guardo",1],
+  ["FLA",206,"Saúl Ñíguez","Saul Niguez Esclapez",1],
+  ["FLA",207,"Evertton Araújo","Evertton Gustavo Fernandes Araujo",1],
+  ["FLA",300,"Pedro","Pedro Guilherme Abreu dos Santos",1],
+  ["FLA",301,"Samuel Lino","Samuel Dias Lino",1],
+  ["FLA",302,"Luiz Araújo","Luiz de Araujo Guimaraes Neto",1],
+  ["FLA",303,"Bruno Henrique","Bruno Henrique Pinto",1],
+  ["FLA",304,"Gonzalo Plata","Gonzalo Jordy Plata Jimenez",1],
+  ["FLA",305,"Joaquín Freitas","Joaquin Freitas",1],
+  ["FLA",500,"Anthony Valencia","Anthony Lenin Valencia Bajana",1],
+  ["FLA",501,"João Victor","João Victor de Souza Cunha",1],
+  ["COR",0,"Hugo Souza","Hugo de Souza Nogueira",2],
+  ["COR",1,"Kauê Camargo","Kauê Vinicius de Souza Camargo",2],
+  ["COR",100,"Matheuzinho","Matheus Franca Silva",2],
+  ["COR",101,"Gustavo Henrique","Gustavo Henrique Vernes",2],
+  ["COR",102,"André Ramalho","Andre Ramalho Silva",2],
+  ["COR",103,"Matheus Bidu","Matheus Lima Beltrao Oliveira",2],
+  ["COR",104,"Fabrizio Angileri","Fabrizio German Angileri",2],
+  ["COR",105,"Hugo Farias","Hugo Ferreira de Farias",2],
+  ["COR",106,"João Pedro Tchoca","Joao Pedro de Sousa Rodrigues",2],
+  ["COR",107,"Pedro Milans","Pedro Milans Carambula",2],
+  ["COR",200,"Rodrigo Garro","Rodrigo Garro",2],
+  ["COR",201,"Breno Bidon","Breno de Souza Bidon",2],
+  ["COR",202,"Raniele","Raniele Almeida Melo",2],
+  ["COR",203,"André","André Luiz Santos Dias",2],
+  ["COR",204,"André Carrillo","Andre Martin Carrillo Diaz",2],
+  ["COR",205,"Allan","Allan Rodrigues de Souza",2],
+  ["COR",206,"Matheus Pereira","Matheus Pereira da Silva",2],
+  ["COR",207,"Charles","Charles Rigon Matos",2],
+  ["COR",208,"Dieguinho","Diego da Cruz Lopes",2],
+  ["COR",209,"Alex Santana","Alex Paulo Menezes Santana",2],
+  ["COR",210,"Zakaria Labyad","Zakaria Labyad",2],
+  ["COR",300,"Yuri Alberto","Yuri Alberto Monteiro da Silva",2],
+  ["COR",301,"Memphis Depay","Memphis Depay",2],
+  ["COR",302,"Kaio César","Kaio Cesar Andrade Lima",2],
+  ["COR",303,"Vitinho","Victor Vinicius Coelho Santos",2],
+  ["COR",304,"Jesse Lingard","Jesse Ellis Lingard",2],
+  ["COR",305,"Pedro Raul","Pedro Raul Garay da Silva",2],
+  ["COR",306,"Gui Negão","Guilherme William Silva Inacio",2],
+  ["COR",307,"Kayke","Kayke Ferrari Guimaraes",2],
+  ["COR",500,"Felipe Longo","Felipe Longo Fernandes da Silva",2],
+  ["COR",501,"Gabriel Paulista","Gabriel Armando de Abreu",2],
+  ["PAL",0,"Carlos Miguel","Carlos Miguel dos Santos Pereira",3],
+  ["PAL",1,"Marcelo Lomba","Marcelo Lomba do Nascimento",3],
+  ["PAL",2,"Bruno Bertinato","Bruno Oliveira Bertinato",3],
+  ["PAL",100,"Gustavo Gómez","Gustavo Raul Gomez Portillo",3],
+  ["PAL",101,"Murilo","Murilo Cerqueira Paim",3],
+  ["PAL",102,"Agustín Giay","Agustin Giay",3],
+  ["PAL",103,"Joaquín Piquerez","Joaquin Piquerez Moreira",3],
+  ["PAL",104,"Alexander Barboza","Alexander Nahuel Barboza Ullua",3],
+  ["PAL",105,"Bruno Fuchs","Bruno de Lara Fuchs",3],
+  ["PAL",106,"Khellven","Khellven Douglas Silva Oliveira",3],
+  ["PAL",107,"Arthur Gabriel","Arthur Gabriel Santana Marcolino",3],
+  ["PAL",108,"Benedetti","Luis Gustavo Roncholeta Benedetti",3],
+  ["PAL",109,"Jefté","Jefté Vital da Silva Dias",3],
+  ["PAL",200,"Marlon Freitas","Marlon Rodrigues Freitas",3],
+  ["PAL",201,"Lucas Evangelista","Lucas Evangelista Santana de Oliveira",3],
+  ["PAL",202,"Andreas Pereira","Andreas Hugo Hoelgebaum Pereira",3],
+  ["PAL",203,"Maurício","Mauricio Magalhaes Prado",3],
+  ["PAL",204,"Felipe Anderson","Felipe Anderson Pereira Gomes",3],
+  ["PAL",205,"Emiliano Martínez","Emiliano Martinez Toranza",3],
+  ["PAL",206,"Erick Belé","Erick Machado Belé",3],
+  ["PAL",207,"Larson","Larson Torna Ferreira dos Santos",3],
+  ["PAL",208,"Luís Pacheco","Luis Felipe Pacheco da Costa",3],
+  ["PAL",300,"Flaco López","Jose Manuel Alberto Lopez",3],
+  ["PAL",301,"Jhon Arias","Jhon Adolfo Arias Andrade",3],
+  ["PAL",302,"Ramón Sosa","Ramon Sosa Acosta",3],
+  ["PAL",303,"Vitor Roque","Vitor Hugo Roque Ferreira",3],
+  ["PAL",304,"Paulinho","Paulo Henrique Sampaio Filho",3],
+  ["PAL",305,"Fabiano","Fabiano Rodrigues Pereira",3],
+  ["PAL",306,"Heittor","Heittor Vinicius da Silva Nunes",3]
+];
+function validateRoster(teams=roster,memberships=rosterMembership){
+  const identities=new Set();
+  const byClubId=new Map();
+  for(const [club,id,name,identity,source] of memberships){
+    const key=club+':'+id;
+    const person=identity.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+    if(!clubs.some(team=>team.short===club)||!Number.isInteger(id)||!name||!person||
+       !membershipSources[source]?.startsWith('https://')||byClubId.has(key)||identities.has(person)){
+      throw Error('Vínculo inválido ou duplicado: '+club+' / '+name);
+    }
+    byClubId.set(key,name);
+    identities.add(person);
+  }
+  for(const [index,players] of teams.entries()){
+    const club=clubs[index].short;
+    for(const player of players){
+      const key=club+':'+player.id;
+      if(byClubId.get(key)!==player.name){
+        throw Error('Jogador sem vínculo confirmado: '+club+' / '+player.name);
+      }
+      byClubId.delete(key);
+    }
+  }
+  if(byClubId.size)throw Error('Vínculos sem jogador correspondente no elenco.');
+}
+validateRoster();
 const backFour=['LD','ZAG','ZAG','LE'];
 const formations={
   '4-4-2':[['GOL'],backFour,['MD','VOL','MC','ME'],['ATA','ATA']],
@@ -269,6 +430,61 @@ function openCareers(){
   switching=false;
   save();render();
 }
+function repairRosterSaves(){
+  const invalidId=206;
+  let changed=false;
+  for(const career of collection.careers){
+    const savedState=career.state;
+    if(savedState.rosterRevision===1)continue;
+    savedState.rosterRevision=1;
+    changed=true;
+    const replaceInLineup=(lineup,formation)=>{
+      const index=lineup.indexOf(invalidId);
+      if(index<0)return null;
+      const role=slots(formation)[index];
+      const unavailable=playerAvailability(0,savedState.rounds);
+      const cover=savedState.roundCovers?.[invalidId];
+      const replacements=roster[0].filter(player=>!lineup.includes(player.id)&&samePlayerGroup(player,role)&&!unavailable.has(player.id));
+      const candidate=replacements.find(player=>player.id===cover)||
+        replacements.sort((a,b)=>positionLevel(b,role)-positionLevel(a,role))[0];
+      lineup[index]=candidate?.id??null;
+      return candidate??null;
+    };
+    if(savedState.club===0)replaceInLineup(savedState.lineup,savedState.formation);
+    if(savedState.roundCovers){
+      if(savedState.club===0)delete savedState.roundCovers[invalidId];
+      if(savedState.club===0)for(const [id,cover] of Object.entries(savedState.roundCovers)){
+        if(cover===invalidId)delete savedState.roundCovers[id];
+      }
+    }
+    const live=savedState.live;
+    if(!live)continue;
+    let replacement=null;
+    if(savedState.club===0&&live.lineup){
+      replacement=replaceInLineup(live.lineup,live.formation||savedState.formation);
+      if(live.decision?.playerId===invalidId){
+        if(replacement)live.decision.playerId=replacement.id;
+        else delete live.decision;
+      }
+    }
+    const fixEvents=events=>{
+      for(const event of events||[]){
+        if(event.club!==0||event.playerId!==invalidId||event.minute<=live.minute)continue;
+        if(replacement){
+          event.playerId=replacement.id;
+          event.player=replacement.name;
+        }else{
+          delete event.playerId;
+          delete event.player;
+          event.text=event.goal?'Gol do Cruzeiro.':'Lance do Cruzeiro.';
+        }
+      }
+    };
+    fixEvents(live.events);
+    for(const match of live.matches)fixEvents(match.events);
+  }
+  if(changed)save();
+}
 function loadCareer(id){
   const career=collection.careers.find(item=>item.id===id);
   if(!career)return;
@@ -315,14 +531,14 @@ function start(club,name=''){
   let unique=base, suffix=2;
   while(collection.careers.some(career=>career.name===unique))unique=base+' '+suffix++;
   const id=String(Math.max(0,...collection.careers.map(career=>Number(career.id)||0))+1);
-  const career={id,name:unique,state:{club,positionSchema:1,formation,tactic:'Equilibrada',
+  const career={id,name:unique,state:{club,positionSchema:1,rosterRevision:1,formation,tactic:'Equilibrada',
     lineup:defaultLineup(club),rounds:[]}};
   collection.careers.push(career);
   loadCareer(id);
 }
-function playerAvailability(club){
+function playerAvailability(club,rounds=state?.rounds||[]){
   const records=new Map();
-  for(const [roundIndex,round] of (state?.rounds||[]).entries()){
+  for(const [roundIndex,round] of rounds.entries()){
     const match=round.find(game=>game.h===club||game.a===club);
     if(!match)continue;
     const yellowThisMatch=new Set();
@@ -341,7 +557,7 @@ function playerAvailability(club){
       records.set(id,record);
     }
   }
-  const played=state?.rounds.length||0;
+  const played=rounds.length;
   return new Map([...records].flatMap(([id,record])=>{
     const reasons=[];
     if(record.suspended>played)reasons.push('Suspenso');
@@ -884,7 +1100,7 @@ function seasonSummary(rows){
     '<section><h2>Classificação final</h2>'+standingsTable(rows)+'</section><div class="kickoff"><button class="primary" data-action="switch">Nova carreira</button></div>';
 }
 function render(){
-  const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.8</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
+  const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.9</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
   if(!switching&&!state&&collection.careers.length){
     const list=collection.careers.map(career=>'<button data-career="'+career.id+'"><div>'+clubLabel(career.state.club)+
       '<strong class="career-name">'+escapeText(career.name)+'</strong></div><small>'+
@@ -998,6 +1214,7 @@ app.addEventListener('change',event=>{
   save();render();
   if(select.dataset.slot!==undefined)focusPitchMarker();
 });
+repairRosterSaves();
 restorePositions();
 render();
 if(state?.live)scheduleTick();
