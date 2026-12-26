@@ -1,5 +1,5 @@
 import { roster } from './roster.js';
-import { positionLevel, squadStatistics } from './engine.js';
+import { positionLevel, squadStatistics } from './engine.js?v=1.14';
 import { playerProfile, profileSnapshot, strengths } from './profiles.js';
 
 const groups=[

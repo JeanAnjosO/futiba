@@ -2,9 +2,9 @@ import { playerProfile } from './profiles.js';
 import { clubs, roster, formations, clubDefaults } from './roster.js';
 import { defaultLineup, availableLineup, slots, playerAvailability, updateRemaining, reserves,
   dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
-  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js';
-import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js';
-import { createView, clockLabel } from './view.js';
+  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.14';
+import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.14';
+import { createView, clockLabel } from './view.js?v=1.14';
 
 const app=document.querySelector('#app');
 const collection=readCareers(window);
