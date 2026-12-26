@@ -1,15 +1,15 @@
 import { playerProfile } from './profiles.js';
-import { renderSquad } from './squad-view.js';
+import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js';
 import { clubs, roster, formations } from './roster.js';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
-  scorers, activePlayers, matchForClub } from './engine.js';
+  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js';
 
 export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
 }
 
-export function createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId,profilePlayer}){
+export function createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab}){
   function escapeText(value){
     return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   }
@@ -34,16 +34,21 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
       index-=line.length;
       const markers=line.map((_,i)=>index+i).reverse().map(slot=>{
         const player=team.find(candidate=>candidate.id===lineup[slot]);
+        const profile=player&&playerProfile(state.club,player);
+        const traits=profile?.traits||[];
         const fit=player&&isRecommended(player,roles[slot]);
         const red=expelled.has(lineup[slot]);
         const injured=state.live?.events.some(event=>event.forcedOff&&event.playerId===lineup[slot]&&event.club===state.club);
-        return '<button class="pitch-player'+(player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(red?' disabled':'')+'>'+
+        return '<button class="pitch-player'+(player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(red?' disabled':'')+(traits.length?' title="'+escapeText(traitLabels(traits))+'"':'')+'>'+
           '<span class="pitch-role">'+roles[slot]+(player&&!fit?' ⚠':'')+'</span><strong>'+
-          shortName(player)+'</strong><small>'+(red?(injured?'Contundido':'Expulso'):player?positionLevel(player,roles[slot]):'—')+'</small></button>';
+          shortName(player)+'</strong><small>'+(red?(injured?'Contundido':'Expulso'):player?positionLevel(player,roles[slot]):'—')+'</small><span class="pitch-profile">'+(profile?stars(profile.stars)+traitIcons(traits):'')+'</span></button>';
       }).join('');
       return '<div class="pitch-line">'+markers+'</div>';
     }).join('');
-    return '<p class="pitch-help"><small>Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>';
+    const selected=team.find(player=>player.id===lineup[selectedSlot]);
+    const profile=selected&&playerProfile(state.club,selected);
+    const caption=profile?.traits.length?'<p class="pitch-attributes"><strong>'+escapeText(selected.name)+'</strong> · '+traitLabels(profile.traits)+'</p>':'';
+    return '<p class="pitch-help"><small>Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>'+caption;
   }
   function pitchLineup(lineup){
     const roles=slots(state.formation);
@@ -232,7 +237,9 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     }).join('');
   }
   function renderScreen(){
-    const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.13</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
+    const showMenu=state&&!switching&&!state.live&&!state.showResult;
+    const menuButton=showMenu?'<button class="menu-trigger" data-action="open-menu" aria-haspopup="dialog" aria-expanded="'+menuOpen+'" aria-label="Abrir menu da carreira"><span aria-hidden="true">☰</span></button>':'';
+    const header='<header>'+menuButton+'<strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.14</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
     if(!switching&&!state&&collection.careers.length){
       const list=collection.careers.map(career=>{
         const name=escapeText(career.name);
@@ -261,7 +268,10 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     const round=state.rounds.length;
     const schedule=scheduleFor(state);
     const next=schedule[round]?.find(pair=>pair.includes(state.club));
-    const nav='<nav aria-label="Carreira">'+Object.entries({elenco:'Escalação',plantel:'Elenco',liga:'Classificação',artilharia:'Artilharia'}).map(([id,label])=>'<button data-tab="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join('')+'</nav>';
+    const nav=menuOpen?'<dialog class="game-modal career-drawer" aria-labelledby="career-menu-heading">'+
+      '<div class="drawer-heading"><h2 id="career-menu-heading">Menu da carreira</h2><button autofocus data-action="close-menu" aria-label="Fechar menu">×</button></div>'+
+      '<nav aria-label="Carreira">'+Object.entries({elenco:'Escalação',plantel:'Elenco',liga:'Classificação',artilharia:'Gols e ass'}).map(([id,label])=>
+        '<button data-tab="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join('')+'</nav></dialog>':'';
     let content;
     if(tab==='elenco'&&round>=schedule.length){
       content=seasonSummary(rows);
@@ -273,9 +283,17 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     }else if(tab==='plantel'){
       content=renderSquad(state,profilePlayer,escapeText);
     }else if(tab==='artilharia'){
-      const {rows:leaders,missing}=scorers(state);
-      const ranking=leaders.map((player,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escapeText(player.player)+'</strong></td><td>'+clubLabel(player.club)+'</td><td><b>'+player.goals+'</b></td></tr>').join('');
-      content='<section><h2>Artilharia</h2>'+(leaders.length?'<table class="scorers"><thead><tr><th scope="col">#</th><th scope="col">Jogador</th><th scope="col">Clube</th><th scope="col">Gols</th></tr></thead><tbody>'+ranking+'</tbody></table>':'<p>Ainda não há gols com autoria registrada.</p>')+(missing?'<p>Gols de rodadas anteriores a esta atualização podem estar sem autoria no histórico.</p>':'')+'</section>';
+      const isAssists=rankingTab==='assists';
+      const {rows:goalsRanking,missing}=scorers(state);
+      const leaders=isAssists?assistLeaders(state):goalsRanking;
+      const column=isAssists?'Assistências':'Gols';
+      const ranking=leaders.map((player,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escapeText(player.player)+'</strong></td><td>'+clubLabel(player.club)+'</td><td><b>'+player[rankingTab]+'</b></td></tr>').join('');
+      const tabs='<div class="ranking-tabs" role="tablist" aria-label="Ranking da temporada">'+
+        ['goals','assists'].map((key,i)=>'<button role="tab" id="ranking-'+key+'" aria-controls="ranking-panel" aria-selected="'+(rankingTab===key)+'" tabindex="'+(rankingTab===key?0:-1)+'" data-ranking="'+key+'">'+['Gols','Assistências'][i]+'</button>').join('')+'</div>';
+      content='<section><h1>Gols e ass</h1>'+tabs+'<div role="tabpanel" id="ranking-panel" aria-labelledby="ranking-'+rankingTab+'">'+
+        (leaders.length?'<table class="scorers"><thead><tr><th scope="col">#</th><th scope="col">Jogador</th><th scope="col">Clube</th><th scope="col">'+column+'</th></tr></thead><tbody>'+ranking+'</tbody></table>':
+          '<p>'+(isAssists?'Ainda não há assistências registradas.':'Ainda não há gols com autoria registrada.')+'</p>')+
+        (isAssists?'<small>Assistências são registradas a partir da versão 1.13.</small>':missing?'<p>Alguns gols anteriores estão sem autoria no histórico.</p>':'')+'</div></section>';
     }else{
       content='<section><h2>Classificação</h2>'+standingsTable(rows)+'</section><section class="calendar"><h2>Histórico e calendário</h2>'+schedule.map((games,i)=>'<details '+(i===round||i===round-1?'open':'')+'><summary>Rodada '+(i+1)+'</summary>'+games.map(([h,a],j)=>{const m=state.rounds[i]?.[j];return matchRow(h,a,m);}).join('')+'</details>').join('')+'</section>';
     }

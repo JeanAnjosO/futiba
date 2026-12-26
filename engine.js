@@ -288,6 +288,21 @@ function scorers(state){
   }
   return {missing,rows:[...totals.values()].sort((a,b)=>b.goals-a.goals||a.player.localeCompare(b.player,'pt-BR'))};
 }
+export function assistLeaders(state){
+  const totals=new Map();
+  for(const match of state.rounds.flat()){
+    for(const event of match.events||[]){
+      if(!event.goal||event.assistId==null||event.assistId===event.playerId)continue;
+      const player=event.assistPlayer??roster[event.club]?.find(candidate=>candidate.id===event.assistId)?.name;
+      if(!player)continue;
+      const key=event.club+':'+event.assistId;
+      const record=totals.get(key)||{club:event.club,player,assists:0};
+      record.assists++;
+      totals.set(key,record);
+    }
+  }
+  return [...totals.values()].sort((a,b)=>b.assists-a.assists||a.player.localeCompare(b.player,'pt-BR'));
+}
 function prepareLiveSettings(state,live,speed){
   live.speed=speed;
   live.lineup??=[...state.lineup];

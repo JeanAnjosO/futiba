@@ -10,13 +10,13 @@ const app=document.querySelector('#app');
 const collection=readCareers(window);
 let state=collection.careers.find(career=>career.id===collection.active)?.state;
 let tab='elenco', saved=true, switching=false, timer, selectedSlot=0, swapFrom=null, deleteCareerId=null, previousScreen='';
-let profilePlayer=null;
+let profilePlayer=null, menuOpen=false, rankingTab='goals';
 
 function save(){
   saved=writeCareers(window,collection);
 }
 function currentView(){
-  return createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId,profilePlayer});
+  return createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab});
 }
 function beginMatch(){
   if(state.live)return;
@@ -40,6 +40,7 @@ function loadCareer(id){
   if(!career)return;
   collection.active=id;
   state=career.state;
+  menuOpen=false;rankingTab='goals';
   switching=false;tab='elenco';selectedSlot=0;swapFrom=null;
   restorePositions(state);save();render();scheduleTick();
 }
@@ -253,6 +254,11 @@ function render(){
 }
 function focusPitchMarker(){app.querySelector('.pitch-player[aria-pressed="true"]')?.focus({preventScroll:true});}
 app.addEventListener('click',event=>{
+  if(event.target.matches?.('.career-drawer')){
+    const {left,right,top,bottom}=event.target.getBoundingClientRect();
+    if(event.clientX<left||event.clientX>right||event.clientY<top||event.clientY>bottom)closeMenu();
+    return;
+  }
   const b=event.target.closest('button'); if(!b)return;
   if(b.dataset.club!==undefined)start(Number(b.dataset.club));
   if(b.dataset.career!==undefined)loadCareer(b.dataset.career);
@@ -267,15 +273,36 @@ app.addEventListener('click',event=>{
   if(b.dataset.action==='new-career'){deleteCareerId=null;switching=true;render();}
   if(b.dataset.profile!==undefined){profilePlayer=Number(b.dataset.profile);render();}
   if(b.dataset.action==='close-profile')closeProfile();
-  if(b.dataset.tab){tab=b.dataset.tab;render();app.querySelector('[aria-current=true]').focus();}
+  if(b.dataset.action==='open-menu'){menuOpen=true;render();}
+  if(b.dataset.action==='close-menu')closeMenu();
+  if(b.dataset.tab){tab=b.dataset.tab;closeMenu();}
+  if(b.dataset.ranking)selectRanking(b.dataset.ranking);
   if(b.dataset.pitch!==undefined)pickSlot(Number(b.dataset.pitch));
 
   if(b.dataset.action==='begin'){beginMatch();document.querySelector('[data-action="pause"]')?.focus({preventScroll:true});}
   if(b.dataset.action==='pause')togglePause();
-  if(b.dataset.action==='next'){state.showResult=false;tab='elenco';save();render();app.querySelector('[aria-current=true]')?.focus();}
+  if(b.dataset.action==='next'){state.showResult=false;tab='elenco';save();render();app.querySelector('.menu-trigger')?.focus({preventScroll:true});}
   if(b.dataset.action==='second-half')resumeSecondHalf();
   if(b.dataset.action==='switch'){switching=true;render();app.querySelector('[data-club]')?.focus();}
   if(b.dataset.action==='cancel'){switching=false;render();}
+});
+function closeMenu(){
+  menuOpen=false;
+  render();
+  app.querySelector('.menu-trigger')?.focus({preventScroll:true});
+}
+function selectRanking(key){
+  rankingTab=key;
+  render();
+  app.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
+}
+app.addEventListener('keydown',event=>{
+  if(!event.target.dataset.ranking)return;
+  const key={ArrowLeft:rankingTab==='goals'?'assists':'goals',ArrowRight:rankingTab==='goals'?'assists':'goals',
+    Home:'goals',End:'assists'}[event.key];
+  if(!key)return;
+  event.preventDefault();
+  selectRanking(key);
 });
 function closeProfile(){
   const id=profilePlayer;
@@ -286,6 +313,7 @@ function closeProfile(){
 app.addEventListener('cancel',event=>{
   if(event.target.matches('.game-modal')){
     event.preventDefault();
+    if(menuOpen)closeMenu();
     if(profilePlayer!==null)closeProfile();
     if(deleteCareerId!==null){deleteCareerId=null;render();}
   }

@@ -10,36 +10,42 @@ const groups=[
 ];
 const levelNames=['','Craque','Muito craque','Super craque'];
 const feet={right:'Direito',left:'Esquerdo',both:'Ambidestro'};
-const countries={Brazil:'Brasil',Argentina:'Argentina',Colombia:'Colômbia',Uruguay:'Uruguai',
-  Paraguay:'Paraguai',Ecuador:'Equador',Venezuela:'Venezuela',Netherlands:'Países Baixos',
-  Spain:'Espanha',Italy:'Itália',France:'França',England:'Inglaterra',Portugal:'Portugal',
-  'United States':'Estados Unidos',Croatia:'Croácia',Morocco:'Marrocos'};
+const countries={Brazil:'BR',Argentina:'AR',Colombia:'CO',Uruguay:'UY',Paraguay:'PY',
+  Ecuador:'EC',Venezuela:'VE',Netherlands:'NL',Spain:'ES',Italy:'IT',France:'FR',
+  England:'GB-ENG',Portugal:'PT','United States':'US',Croatia:'HR',Morocco:'MA',
+  Chile:'CL',Peru:'PE',Bolivia:'BO'};
+const countryNames=new Intl.DisplayNames('pt-BR',{type:'region'});
+function flag(nationality){
+  const code=countries[nationality];
+  if(!code)return '<span aria-label="Sem dado confirmado">—</span>';
+  const name=code==='GB-ENG'?'Inglaterra':countryNames.of(code);
+  const glyph=code==='GB-ENG'?'🏴󠁧󠁢󠁥󠁮󠁧󠁿':String.fromCodePoint(...Array.from(code,letter=>letter.charCodeAt(0)+127397));
+  return '<span class="country-flag" role="img" aria-label="'+name+'" title="'+name+'">'+glyph+'</span>';
+}
 const euro=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const day=value=>value?.split('-').reverse().join('/');
 const unknown='Sem dado confirmado';
-const stars=count=>count?'<span class="squad-stars" aria-label="'+levelNames[count]+'">'+
+export const stars=count=>count?'<span class="squad-stars" aria-label="'+levelNames[count]+'">'+
   '<span aria-hidden="true">'+('★'.repeat(count))+'</span></span>':'';
-const labels=traits=>traits.map(key=>strengths[key][1]).join(', ');
-const icons=traits=>traits.length?'<span class="trait-icons" aria-label="'+labels(traits)+'">'+
+export const traitLabels=traits=>traits.map(key=>strengths[key][1]).join(', ');
+export const traitIcons=traits=>traits.length?'<span class="trait-icons" aria-label="'+traitLabels(traits)+'">'+
   traits.slice(0,2).map(key=>'<span aria-hidden="true">'+strengths[key][0]+'</span>').join('')+
   (traits.length>2?'<small aria-hidden="true">+'+(traits.length-2)+'</small>':'')+'</span>':'';
 
 function playerDialog(player,profile,stats,legacyRounds,escapeText){
-  const {age,height,foot,nationality,marketValue,valueDate,contractEnd,source,marketHistory,traits,note,status}=profile;
+  const {age,height,foot,nationality,marketValue,valueDate,contractEnd,source,traits,note,status}=profile;
   const rows=entries=>entries.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+
     escapeText(value??unknown)+'</dd></div>').join('');
   const valuation=marketValue?euro.format(marketValue):null;
   return '<dialog class="game-modal squad-modal" aria-labelledby="player-heading">'+
     '<h2 id="player-heading" tabindex="-1" autofocus>'+escapeText(player.name)+' '+stars(profile.stars)+'</h2>'+
-    '<p class="squad-positions">'+player.roles.map(role=>role+' · '+positionLevel(player,role)).join(' / ')+'</p>'+
+    '<div class="squad-modal-body" tabindex="0"><p class="squad-positions">'+player.roles.map(role=>role+' · '+positionLevel(player,role)).join(' / ')+'</p>'+
     (note?'<p class="squad-note">'+note+'</p>':'')+
     '<dl class="squad-fields">'+rows([['Idade',age===null?null:age+' anos'],['Altura',height?height+' cm':null],
-    ['Pé dominante',feet[foot]],['Nacionalidade',countries[nationality]||nationality],
-    ['Valor de mercado',valuation],['Fim de contrato',day(contractEnd)],['Situação no clube',status]])+'</dl>'+
+    ['Pé dominante',feet[foot]],
+    ['Valor de mercado',valuation],['Fim de contrato',day(contractEnd)],['Situação no clube',status]])+'<div><dt>Nacionalidade</dt><dd>'+flag(nationality)+'</dd></div></dl>'+
     (source?'<small>Transfermarkt · recorte de '+day(profileSnapshot)+
       (valueDate?' · avaliação de '+day(valueDate):'')+'</small>':'')+
-    (marketHistory.length>1?'<details class="squad-history"><summary>Histórico de valor</summary><dl class="squad-fields">'+
-      rows(marketHistory.map(([date,value])=>[day(date),euro.format(value)]))+'</dl></details>':'')+
     '<h3>Pontos fortes</h3>'+(traits.length?'<ul class="squad-traits">'+traits.map(key=>'<li><span aria-hidden="true">'+
     strengths[key][0]+'</span> '+strengths[key][1]+'</li>').join('')+'</ul>':'<p>Sem pontos fortes destacados.</p>')+
     '<h3>Na carreira</h3><dl class="squad-fields squad-totals">'+rows([
@@ -47,7 +53,7 @@ function playerDialog(player,profile,stats,legacyRounds,escapeText){
       ['Gols',stats.goals],['Assistências',legacyRounds&&stats.assists===0?'—':stats.assists],
       ['Amarelos',stats.yellow],['Vermelhos',stats.red]])+'</dl>'+
     (legacyRounds?'<small>Jogos e assistências são contabilizados a partir da versão 1.13. Gols e cartões incluem os registros anteriores disponíveis.</small>':'')+
-    '<div class="modal-actions"><button class="secondary" data-action="close-profile">Fechar</button></div></dialog>';
+    '</div><div class="modal-actions"><button class="secondary" data-action="close-profile">Fechar</button></div></dialog>';
 }
 
 export function renderSquad(state,profilePlayer,escapeText){
@@ -62,7 +68,7 @@ export function renderSquad(state,profilePlayer,escapeText){
       const {stars:rating,traits}=profile(player);
       return '<li><button class="squad-player" data-profile="'+player.id+'" title="'+escapeText(player.name)+'">'+
         '<span class="squad-name"><small>'+player.roles[0]+'</small><strong>'+escapeText(player.name)+'</strong>'+stars(rating)+'</span>'+
-        icons(traits)+'<b aria-label="Overall '+player.level+'">'+player.level+'</b></button></li>';
+        traitIcons(traits)+'<b aria-label="Overall '+player.level+'">'+player.level+'</b></button></li>';
     }).join('')+'</ul>';
   }).join('')+'</section>'+
   (selected?playerDialog(selected,profile(selected),totals.get(selected.id),legacyRounds,escapeText):'');
