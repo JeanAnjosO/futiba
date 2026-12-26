@@ -1,3 +1,4 @@
+import { playerProfile } from './profiles.js';
 import { clubs, roster, formations, clubDefaults } from './roster.js';
 
 export function matchForClub(round,club){
@@ -127,19 +128,22 @@ function sideProfile(state,club,lineup,events,selection=false){
   const reds=dismissed(club,events);
   const players=(ours?lineup:selection?defaultLineup(club,formation):availableLineup(state,club,formation)).map((id,index)=>{
     const role=slots(formation)[index];
-    return id===null?null:{id,role,level:positionLevel(roster[club].find(player=>player.id===id),role)};
+    if(id===null)return null;
+    const player=roster[club].find(player=>player.id===id);
+    return {id,role,level:positionLevel(player,role),traits:playerProfile(club,player).traits};
   }).filter(player=>player&&!reds.has(player.id));
   const mean=list=>list.reduce((sum,p)=>sum+p.level,0)/list.length;
   const overall=mean(players);
-  const unit=roles=>{
+  const unit=(roles,traits)=>{
     const unitPlayers=players.filter(player=>roles.includes(player.role));
-    return unitPlayers.length?mean(unitPlayers):overall;
+    const specialists=unitPlayers.filter(player=>player.traits.some(trait=>traits.includes(trait))).length;
+    return unitPlayers.length?mean(unitPlayers)+3*specialists/unitPlayers.length:overall;
   };
   return {
     overall:overall-(11-players.length)*4,
-    attack:unit(attackRoles)-(11-players.length)*3,
-    defense:unit(['GOL',...defenseRoles])-(11-players.length)*3,
-    midfield:unit(midfieldRoles)-reds.size*2
+    attack:unit(attackRoles,['scorer','aerial','longShot','pace','dribble'])-(11-players.length)*3,
+    defense:unit(['GOL',...defenseRoles],['aerial','interception','tackle','agility','wall','sweeper'])-(11-players.length)*3,
+    midfield:unit(midfieldRoles,['longPass','playmaker','distribution','dribble'])-reds.size*2
   };
 }
 function matchRates(state,h,a,lineup,tactic,events){
@@ -160,6 +164,61 @@ function simulateScore(state,h,a,rng,lineup=availableLineup(state,state.club,sta
   const remaining=(90-elapsed)/90;
   return {h,a,hg:goals(home*remaining,rng),ag:goals(away*remaining,rng)};
 }
+function creditAssist(event,player){
+  if(player&&event.playerId!==player.id){
+    event.assistId=player.id;
+    event.assistPlayer=player.name;
+  }
+}
+function openPlayAssist(event,players,rng){
+  if(rng()>=.72)return;
+  const options=players.filter(player=>player.id!==event.playerId);
+  const creators=options.filter(player=>player.roles.some(role=>midfieldRoles.includes(role)||['PE','PD'].includes(role)));
+  const pool=creators.length?creators:options;
+  const specialists=pool.filter(player=>playerProfile(event.club,player).traits.includes('playmaker'));
+  const candidates=specialists.length&&rng()<.45?specialists:pool;
+  creditAssist(event,candidates[Math.floor(rng()*candidates.length)]);
+}
+
+export function recordAppearances(state,live){
+  for(const match of live.matches){
+    match.appearances={};
+    for(const club of [match.h,match.a]){
+      const players=club===state.club?[...live.lineup,...live.subbedOut]:
+        availableLineup(state,club,clubDefaults[club].formation);
+      match.appearances[club]=[...new Set(players.filter(id=>id!==null))];
+    }
+  }
+}
+
+export function squadStatistics(state){
+  const club=state.club;
+  const totals=new Map(roster[club].map(player=>[player.id,{games:0,goals:0,assists:0,yellow:0,red:0}]));
+  const idsByName=new Map(roster[club].map(player=>[player.name,player.id]));
+  let legacyRounds=0;
+  for(const round of state.rounds){
+    const match=matchForClub(round,club);
+    if(!match)continue;
+    if(!match.appearances?.[club])legacyRounds++;
+    for(const id of match.appearances?.[club]||[]){
+      const record=totals.get(id);
+      if(record)record.games++;
+    }
+    for(const event of match.events||[]){
+      if(event.club!==club)continue;
+      const record=totals.get(event.playerId??idsByName.get(event.player));
+      if(record){
+        if(event.goal)record.goals++;
+        if(event.type==='yellow')record.yellow++;
+        if(event.type==='red')record.red++;
+      }
+      const assister=totals.get(event.assistId);
+      if(event.goal&&assister)assister.assists++;
+    }
+  }
+  return {totals,legacyRounds};
+}
+
 function makeEvents(state,match,rng,lineup=state.lineup,elapsed=0,prior=[]){
   const events=[];
   const minute=()=>elapsed+1+Math.floor(rng()*(89-elapsed));
@@ -177,18 +236,26 @@ function makeEvents(state,match,rng,lineup=state.lineup,elapsed=0,prior=[]){
     };
     const eligible=attackers.length?attackers:outfield;
     const tactical=club===state.club?state.setPieces:{};
-    const taker=key=>outfield.find(player=>player.id===tactical?.[key])||
-      [...outfield].sort((a,b)=>b.level-a.level)[0];
-    const freeKick=taker('freeKick'), corner=taker('corner');
+    const hasTrait=(player,trait)=>playerProfile(club,player).traits.includes(trait);
+    const taker=(key,trait)=>outfield.find(player=>player.id===tactical?.[key])||
+      [...outfield].sort((a,b)=>(b.level+10*hasTrait(b,trait))-(a.level+10*hasTrait(a,trait)))[0];
+    const freeKick=taker('freeKick','freeKick'), corner=taker('corner','longPass');
     for(let i=0;i<count;i++){
       const draw=rng();
       const at=minute();
-      if(draw<.09&&freeKick)add([freeKick],'goal','marca de falta!',at);
+      if(freeKick&&draw<(hasTrait(freeKick,'freeKick')?.13:.09))add([freeKick],'goal','marca de falta!',at);
       else if(draw<.28){
-        const headers=outfield.filter(player=>player.id!==corner?.id&&(player.roles.includes('ATA')||player.roles.includes('ZAG')));
-        add(headers.length?headers:eligible,'goal',corner?'marca de cabeça, após escanteio de '+corner.name+'!':'marca de cabeça!',at);
-        if(corner)events.at(-1).setPiece='corner';
-      }else add(eligible,'goal','marca o gol!',at);
+        const headers=outfield.filter(player=>player.id!==corner?.id&&(player.roles.includes('ATA')||player.roles.includes('ZAG')||hasTrait(player,'aerial')));
+        const aerial=headers.filter(player=>hasTrait(player,'aerial'));
+        add(aerial.length&&rng()<.55?aerial:headers.length?headers:eligible,'goal',corner?'marca de cabeça, após escanteio de '+corner.name+'!':'marca de cabeça!',at);
+        if(corner){
+          events.at(-1).setPiece='corner';
+          creditAssist(events.at(-1),corner);
+        }
+      }else{
+        add(eligible,'goal','marca o gol!',at);
+        openPlayAssist(events.at(-1),outfield,rng);
+      }
     }
     if(corner&&rng()<.55*(90-elapsed)/90)add([corner],'corner','cobra o escanteio. A defesa afasta.');
     if(freeKick&&rng()<.40*(90-elapsed)/90)add([freeKick],'shot','cobra a falta por cima do gol.');
@@ -200,7 +267,7 @@ function makeEvents(state,match,rng,lineup=state.lineup,elapsed=0,prior=[]){
     const earliest=Math.max(55,elapsed+1);
     if(earliest<=89&&rng()<.18*(90-elapsed)/90){
       const sentOffAt=earliest+Math.floor(rng()*(90-earliest));
-      const eligible=outfield.filter(player=>!events.some(event=>event.club===club&&event.playerId===player.id&&event.minute>=sentOffAt));
+      const eligible=outfield.filter(player=>!events.some(event=>event.club===club&&(event.playerId===player.id||event.assistId===player.id)&&event.minute>=sentOffAt));
       if(eligible.length)add(eligible,'red','recebe cartão vermelho.',sentOffAt);
     }
   }
@@ -280,6 +347,7 @@ function playAddedMinute(state,live,rng=Math.random){
       const player=eligible[Math.floor(rng()*eligible.length)];
       events.push({minute:live.minute,added:live.added,club,goal:true,type:'goal',
         playerId:player.id,player:player.name,action:'marca nos acréscimos!'});
+      openPlayAssist(events.at(-1),players,rng);
       match[index===0?'hg':'ag']++;
     }
   }
@@ -312,8 +380,9 @@ function createLiveMatch(state,speed,rng=Math.random){
   return {matches,events:match.events,minute:0,speed,lineup,tactic:state.tactic,subbedOut:[],half:1,added:0,stoppage:[0,0],incidents:planIncidents(state,rng)};
 }
 
-export function penaltyOutcome(player,rng=Math.random){
-  const goal=rng()<Math.max(.55,Math.min(.91,.75+(player.level-75)/100));
+export function penaltyOutcome(player,rng=Math.random,traits={}){
+  const goal=rng()<Math.max(.55,Math.min(.91,.75+(player.level-75)/100+
+    (traits.taker?.includes('penalty')?.07:0)-(traits.keeper?.includes('penaltySave')?.06:0)));
   return {goal,outcome:goal?'GOOOOL!':rng()<.55?'GOLEIRO PEGOU!':'PRA FORA!'};
 }
 

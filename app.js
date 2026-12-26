@@ -1,7 +1,8 @@
+import { playerProfile } from './profiles.js';
 import { clubs, roster, formations, clubDefaults } from './roster.js';
 import { defaultLineup, availableLineup, slots, playerAvailability, updateRemaining, reserves,
   dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
-  prepareLiveSettings, createLiveMatch, penaltyOutcome } from './engine.js';
+  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js';
 import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js';
 import { createView, clockLabel } from './view.js';
 
@@ -9,12 +10,13 @@ const app=document.querySelector('#app');
 const collection=readCareers(window);
 let state=collection.careers.find(career=>career.id===collection.active)?.state;
 let tab='elenco', saved=true, switching=false, timer, selectedSlot=0, swapFrom=null, deleteCareerId=null, previousScreen='';
+let profilePlayer=null;
 
 function save(){
   saved=writeCareers(window,collection);
 }
 function currentView(){
-  return createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId});
+  return createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId,profilePlayer});
 }
 function beginMatch(){
   if(state.live)return;
@@ -128,8 +130,14 @@ function stopForIncident(rng=Math.random){
 }
 function takePenalty(player,club,rng=Math.random){
   const live=state.live;
+  const match=matchForClub(live.matches,state.club);
+  const opposing=club===match.h?match.a:match.h;
+  const lineup=opposing===state.club?live.lineup:availableLineup(state,opposing,clubDefaults[opposing].formation);
+  const reds=dismissed(opposing,live.events.filter(event=>event.minute<=live.minute));
+  const goalkeeper=roster[opposing].find(candidate=>candidate.roles[0]==='GOL'&&lineup.includes(candidate.id)&&!reds.has(candidate.id));
+  const traits={taker:playerProfile(club,player).traits,keeper:goalkeeper&&playerProfile(opposing,goalkeeper).traits};
   live.penaltyDrama={club,playerId:player.id,player:player.name,
-    ...penaltyOutcome(player,rng),started:Date.now()};
+    ...penaltyOutcome(player,rng,traits),started:Date.now()};
   delete live.decision;
   save();render();scheduleTick();
 }
@@ -221,6 +229,7 @@ function finishMatch(){
   const played=matchForClub(state.live.matches,state.club);
   played.events=state.live.events;
   played.stats=matchStats(state,played,state.live);
+  recordAppearances(state,state.live);
   state.rounds.push(state.live.matches);
   state.showResult=true;
   delete state.roundCovers;
@@ -256,6 +265,8 @@ app.addEventListener('click',event=>{
   }
   if(b.dataset.action==='careers')openCareers();
   if(b.dataset.action==='new-career'){deleteCareerId=null;switching=true;render();}
+  if(b.dataset.profile!==undefined){profilePlayer=Number(b.dataset.profile);render();}
+  if(b.dataset.action==='close-profile')closeProfile();
   if(b.dataset.tab){tab=b.dataset.tab;render();app.querySelector('[aria-current=true]').focus();}
   if(b.dataset.pitch!==undefined)pickSlot(Number(b.dataset.pitch));
 
@@ -266,9 +277,16 @@ app.addEventListener('click',event=>{
   if(b.dataset.action==='switch'){switching=true;render();app.querySelector('[data-club]')?.focus();}
   if(b.dataset.action==='cancel'){switching=false;render();}
 });
+function closeProfile(){
+  const id=profilePlayer;
+  profilePlayer=null;
+  render();
+  app.querySelector('[data-profile="'+id+'"]')?.focus({preventScroll:true});
+}
 app.addEventListener('cancel',event=>{
   if(event.target.matches('.game-modal')){
     event.preventDefault();
+    if(profilePlayer!==null)closeProfile();
     if(deleteCareerId!==null){deleteCareerId=null;render();}
   }
 },true);

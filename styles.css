@@ -148,3 +148,24 @@ button:disabled{opacity:.55}
 .badge.club-3{--club:#117249;--club-ink:#fff}
 .badge.club-4{--club:#a91429;--club-ink:#fff}
 .badge.club-5{--club:#f4f4f4;--club-ink:#171717}
+
+.squad h2{margin:20px 0 8px;font-size:1.15rem}
+.squad-list,.squad-traits{list-style:none;padding:0;margin:0}
+.squad-list{display:grid;gap:5px}
+.squad-player{display:grid;grid-template-columns:minmax(0,1fr) auto 2ch;align-items:center;gap:8px;width:100%;text-align:left}
+.squad-player>b{grid-column:3;color:var(--green);text-align:right}
+.squad-name{display:flex;align-items:center;gap:6px;min-width:0}
+.squad-name small{min-width:3ch;font-size:.72rem}
+.squad-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.squad-stars{color:#ffd36a;white-space:nowrap;font-size:.8rem}
+.trait-icons{display:flex;align-items:center;gap:3px;white-space:nowrap;font-size:.8rem}
+.squad-modal h2{margin-bottom:6px}
+.squad-modal h3{margin:16px 0 6px}
+.squad-positions,.squad-note{margin:6px 0}
+.squad-note{color:var(--green)}
+.squad-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.squad-fields>div{padding:7px 8px;border:1px solid var(--line);border-radius:8px}
+.squad-fields dt{color:var(--dim);font-size:.75rem}
+.squad-fields dd{margin:2px 0 0;font-weight:700;overflow-wrap:anywhere}
+.squad-traits{display:flex;flex-wrap:wrap;gap:6px}
+.squad-traits li{padding:3px 6px;border-radius:6px;background:#22332c;font-size:.85rem}

@@ -1,3 +1,5 @@
+import { playerProfile } from './profiles.js';
+import { renderSquad } from './squad-view.js';
 import { clubs, roster, formations } from './roster.js';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
@@ -7,7 +9,7 @@ export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
 }
 
-export function createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId}){
+export function createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId,profilePlayer}){
   function escapeText(value){
     return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   }
@@ -95,7 +97,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     const label=injury?'Escolha quem entra no lugar de '+injured.name:'Escolha quem cobra o pênalti';
     return '<dialog class="game-modal" aria-labelledby="incident-heading"><h2 id="incident-heading" tabindex="-1" autofocus>'+(injury?'😢 🏥 Jogador contundido':'📣 PÊNALTIIII!!')+'</h2><label for="incident-choice">'+label+'</label>'+
       '<select id="incident-choice" data-decision>'+option('','Selecionar jogador','')+
-      (injury?playerOptions(options,slots(live.formation)[live.lineup.indexOf(injured.id)],null):options.map(player=>option(player.id,player.name+' · '+player.level,null)).join(''))+'</select><div class="modal-actions"><button class="primary" data-action="confirm-incident" disabled>'+(injury?'Confirmar substituição':'Cobrar pênalti')+'</button></div></dialog>';
+      (injury?playerOptions(options,slots(live.formation)[live.lineup.indexOf(injured.id)],null):options.map(player=>option(player.id,player.name+' · '+player.level+(playerProfile(state.club,player).traits.includes('penalty')?' · Especialista em pênaltis':''),null)).join(''))+'</select><div class="modal-actions"><button class="primary" data-action="confirm-incident" disabled>'+(injury?'Confirmar substituição':'Cobrar pênalti')+'</button></div></dialog>';
   }
   function renderResult(header,match){
     const ranks=pointsTable(state);
@@ -158,6 +160,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
       phrase=intro+' '+phrase;
     }else if(type==='red')phrase='Tá na rua! '+phrase;
     else if(type==='shot')phrase=(event.club===state.club?'Olha a chance!':'Lá vêm eles…')+' '+phrase;
+    if(event.goal&&event.assistPlayer&&event.setPiece!=='corner')phrase+=' Assistência de '+escapeText(event.assistPlayer)+'.';
     return '<li class="event-'+type+'"><b>'+clockLabel(event)+'</b><span class="event-phrase">'+icon+phrase+'</span>'+crest(event.club).replace('aria-hidden="true"','aria-label="'+clubs[event.club].name+'" role="img"')+'</li>';
   }
   function updateLiveEvents(){
@@ -229,7 +232,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     }).join('');
   }
   function renderScreen(){
-    const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.12.1</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
+    const header='<header><strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.13</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
     if(!switching&&!state&&collection.careers.length){
       const list=collection.careers.map(career=>{
         const name=escapeText(career.name);
@@ -258,7 +261,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     const round=state.rounds.length;
     const schedule=scheduleFor(state);
     const next=schedule[round]?.find(pair=>pair.includes(state.club));
-    const nav='<nav aria-label="Carreira">'+Object.entries({elenco:'Escalação',liga:'Classificação',artilharia:'Artilharia'}).map(([id,label])=>'<button data-tab="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join('')+'</nav>';
+    const nav='<nav aria-label="Carreira">'+Object.entries({elenco:'Escalação',plantel:'Elenco',liga:'Classificação',artilharia:'Artilharia'}).map(([id,label])=>'<button data-tab="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join('')+'</nav>';
     let content;
     if(tab==='elenco'&&round>=schedule.length){
       content=seasonSummary(rows);
@@ -267,6 +270,8 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
       const upcoming=next?'<section class="hero"><small>Rodada '+(round+1)+' de '+schedule.length+'</small><h1>Próxima partida</h1><div class="clubs"><div>'+overallMarkup(next[0],sideProfile(state,next[0],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[0])+1)+'</div><b class="score">×</b><div>'+overallMarkup(next[1],sideProfile(state,next[1],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[1])+1)+'</div></div></section>':'';
       content=upcoming+(!round?'<div class="screen-back"><button class="secondary" data-action="switch">Voltar à escolha de clube</button></div>':'');
       content+='<section><h2>Plano de jogo</h2><div class="row"><label for="formation">Formação</label><select id="formation">'+Object.keys(formations).map(f=>option(f,f,state.formation)).join('')+'</select></div><div class="row"><label for="tactic">Postura</label><select id="tactic">'+Object.keys(tactics).map(t=>option(t,t,state.tactic)).join('')+'</select></div>'+setPieceFields(lineup)+'<p>Retranca reforça a defesa e reduz a criação. Ataque insano faz o oposto. As mudanças antes do jogo definem seu time titular para as próximas rodadas.</p></section><details open><summary><strong>Time que vai a campo</strong> <small>· Overall em campo '+formatOverall(sideProfile(state,state.club,lineup,[]).overall)+'</small></summary>'+pitchLineup(lineup)+'</details><div class="kickoff">'+(next?'<button class="primary" data-action="begin" '+(lineup.includes(null)?'disabled':'')+'>Começar partida</button>':'<button class="primary" data-action="switch">Nova carreira</button>')+'</div>';
+    }else if(tab==='plantel'){
+      content=renderSquad(state,profilePlayer,escapeText);
     }else if(tab==='artilharia'){
       const {rows:leaders,missing}=scorers(state);
       const ranking=leaders.map((player,i)=>'<tr><td>'+(i+1)+'</td><td><strong>'+escapeText(player.player)+'</strong></td><td>'+clubLabel(player.club)+'</td><td><b>'+player.goals+'</b></td></tr>').join('');
