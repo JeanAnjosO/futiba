@@ -9,7 +9,7 @@ export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
 }
 
-export function createView(app,{state,collection,tab,saved,switching,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab}){
+export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog}){
   function escapeText(value){
     return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   }
@@ -224,7 +224,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     return '<section class="hero season-hero"><h1>Fim da temporada</h1><div class="champion"><small>🏆 Campeão</small>'+
       clubLabel(rows[0].id)+'</div><div class="season-honors"><div><small>Vice-campeão</small>'+clubLabel(rows[1].id)+'</div>'+
       '<div><small>Artilharia</small>'+scorersText+'</div></div></section>'+
-      '<section><h2>Classificação final</h2>'+standingsTable(rows)+'</section><div class="kickoff"><button class="primary" data-action="switch">Nova carreira</button></div>';
+      '<section><h2>Classificação final</h2>'+standingsTable(rows)+'</section><div class="kickoff"><button class="primary" data-action="replay">Novo Jogo rápido</button></div>';
   }
   function setPieceFields(lineup){
     const live=state.live;
@@ -236,11 +236,38 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
         option('','Automático',selected)+options.map(player=>option(player.id,player.name,selected)).join('')+'</select></div>';
     }).join('');
   }
+  const brand='<span class="brand" aria-label="Futiba">futiba<span class="brand-ball" aria-hidden="true"></span></span>';
+
+  function renderHomeDialog(){
+    const close='<button class="secondary" data-action="close-home-dialog">Fechar</button>';
+    const dialogs={
+      settings:['Configurações','<label class="home-speed">Velocidade padrão da partida<select id="default-speed">'+
+        [1,2,4,8].map(speed=>option(speed,speed+'×',collection.speed)).join('')+'</select></label>',close],
+      pro:['Modo carreira','<p>Em breve no Futiba Pro. Comande seu clube por várias temporadas, negocie jogadores e monte seu elenco.</p>',close],
+      leave:['Sair do Jogo rápido?','<p>O progresso deste campeonato será perdido.</p>',
+        '<button autofocus class="secondary" data-action="close-home-dialog">Continuar jogando</button><button class="danger" data-action="leave-quick">Sair do campeonato</button>']
+    };
+    const [title,body,actions]=dialogs[homeDialog];
+    return '<dialog class="game-modal" aria-labelledby="home-dialog-title"><h2 id="home-dialog-title">'+title+'</h2>'+
+      body+'<div class="modal-actions">'+actions+'</div></dialog>';
+  }
+
   function renderScreen(){
-    const showMenu=state&&!switching&&!state.live&&!state.showResult;
-    const menuButton=showMenu?'<button class="menu-trigger" data-action="open-menu" aria-haspopup="dialog" aria-expanded="'+menuOpen+'" aria-label="Abrir menu da carreira"><span aria-hidden="true">☰</span></button>':'';
-    const header='<header>'+menuButton+'<strong class="brand" aria-label="futiba.">futiba<span class="brand-ball" aria-hidden="true"></span></strong><small>Elencos de 2026 · 1.19</small>'+(state?'<button data-action="careers">Carreiras</button>':'')+'</header>';
-    if(!switching&&!state&&collection.careers.length){
+    if(page==='home'){
+      app.innerHTML='<div class="start-screen"><div class="start-top"><button class="settings-trigger" data-action="settings" aria-label="Configurações" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button></div>'+
+        '<div class="start-main"><div class="start-brand"><h1>'+brand+'</h1></div>'+
+        '<div class="start-modes"><button class="start-mode start-mode-quick" data-action="quick"><span><strong>Jogo rápido</strong><small>Escolha seu clube e dispute o campeonato.</small></span><span class="mode-label">Grátis</span></button>'+
+        '<button class="start-mode start-mode-career" data-action="pro" aria-haspopup="dialog"><span><strong>Modo carreira</strong><small>Temporadas e transferências. Em breve.</small></span><span class="mode-label">🔒 Pro</span></button></div>'+
+        (collection.careers.length?'<button class="start-saves" data-action="careers">Campeonatos salvos</button>':'')+
+        '</div><footer>© 2026 Futiba. Todos os direitos reservados.</footer></div>'+
+        (homeDialog?renderHomeDialog():'');
+      return;
+    }
+    const showMenu=state&&!state.live&&!state.showResult;
+    const menuButton=showMenu?'<button class="menu-trigger" data-action="open-menu" aria-haspopup="dialog" aria-expanded="'+menuOpen+'" aria-label="Abrir menu do campeonato"><span aria-hidden="true">☰</span></button>':'';
+    const header='<header>'+menuButton+brand+'<small>'+(quick||page==='clubs'?'Jogo rápido':'Elencos de 2026')+
+      '</small><button data-action="home">Início</button></header>';
+    if(page==='saves'){
       const list=collection.careers.map(career=>{
         const name=escapeText(career.name);
         const progress=career.state.rounds.length>=scheduleFor(career.state).length?'Temporada encerrada':career.state.live?
@@ -250,27 +277,28 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
           '<button class="career-delete" data-delete-career="'+escapeText(career.id)+'" aria-label="Excluir '+name+'">🗑</button></div>';
       }).join('');
       const deleting=collection.careers.find(career=>career.id===deleteCareerId);
-      app.innerHTML=header+'<section><h1>Carreiras</h1><div class="picker">'+list+
-        '</div><div class="kickoff"><button class="primary" data-action="new-career">Nova carreira</button></div></section>'+
+      app.innerHTML=header+'<section><h1>Campeonatos salvos</h1><div class="picker">'+list+
+        '</div></section>'+
         (deleting?'<dialog class="game-modal" aria-labelledby="delete-heading"><h2 id="delete-heading">Excluir carreira?</h2><p>O progresso de <strong>'+escapeText(deleting.name)+'</strong> será apagado.</p><div class="modal-actions"><button autofocus class="secondary" data-action="cancel-delete">Cancelar</button><button class="danger" data-action="confirm-delete">Excluir carreira</button></div></dialog>':'');
       return;
     }
-    if(!state||switching){
-      app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>'<button data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+(switching?'<div class="screen-back"><button class="secondary" data-action="cancel">'+(state?'Voltar à carreira':'Voltar às carreiras')+'</button></div>':'')+'</section>';
+    if(page==='clubs'){
+      app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>'<button data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+'</section>';
       return;
     }
-    if(state.live){renderLive(header);return;}
+    const modal=homeDialog?renderHomeDialog():'';
+    if(state.live){renderLive(header);app.insertAdjacentHTML('beforeend',modal);return;}
     if(state.showResult){
       const match=matchForClub(state.rounds.at(-1),state.club);
-      if(match?.stats){renderResult(header,match);return;}
+      if(match?.stats){renderResult(header,match);app.insertAdjacentHTML('beforeend',modal);return;}
     }
     const rows=pointsTable(state);
     const round=state.rounds.length;
     const schedule=scheduleFor(state);
     const next=schedule[round]?.find(pair=>pair.includes(state.club));
     const nav=menuOpen?'<dialog class="game-modal career-drawer" aria-labelledby="career-menu-heading">'+
-      '<div class="drawer-heading"><h2 id="career-menu-heading">Menu da carreira</h2><button autofocus data-action="close-menu" aria-label="Fechar menu">×</button></div>'+
-      '<nav aria-label="Carreira">'+Object.entries({elenco:'Escalação',plantel:'Elenco',liga:'Classificação',artilharia:'Gols e ass'}).map(([id,label])=>
+      '<div class="drawer-heading"><h2 id="career-menu-heading">Menu do campeonato</h2><button autofocus data-action="close-menu" aria-label="Fechar menu">×</button></div>'+
+      '<nav aria-label="Campeonato">'+Object.entries({elenco:'Escalação',plantel:'Elenco',liga:'Classificação',artilharia:'Gols e ass'}).map(([id,label])=>
         '<button data-tab="'+id+'" aria-current="'+(tab===id)+'">'+label+'</button>').join('')+'</nav></dialog>':'';
     let content;
     if(tab==='elenco'&&round>=schedule.length){
@@ -279,7 +307,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
       const lineup=availableLineup(state,state.club,state.formation,state.lineup);
       const upcoming=next?'<section class="hero"><small>Rodada '+(round+1)+' de '+schedule.length+'</small><h1>Próxima partida</h1><div class="clubs"><div>'+overallMarkup(next[0],sideProfile(state,next[0],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[0])+1)+'</div><b class="score">×</b><div>'+overallMarkup(next[1],sideProfile(state,next[1],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[1])+1)+'</div></div></section>':'';
       content=upcoming+(!round?'<div class="screen-back"><button class="secondary" data-action="switch">Voltar à escolha de clube</button></div>':'');
-      content+='<section><h2>Plano de jogo</h2><div class="row"><label for="formation">Formação</label><select id="formation">'+Object.keys(formations).map(f=>option(f,f,state.formation)).join('')+'</select></div><div class="row"><label for="tactic">Postura</label><select id="tactic">'+Object.keys(tactics).map(t=>option(t,t,state.tactic)).join('')+'</select></div>'+setPieceFields(lineup)+'<p>Retranca reforça a defesa e reduz a criação. Ataque insano faz o oposto. As mudanças antes do jogo definem seu time titular para as próximas rodadas.</p></section><details open><summary><strong>Time que vai a campo</strong> <small>· Overall em campo '+formatOverall(sideProfile(state,state.club,lineup,[]).overall)+'</small></summary>'+pitchLineup(lineup)+'</details><div class="kickoff">'+(next?'<button class="primary" data-action="begin" '+(lineup.includes(null)?'disabled':'')+'>Começar partida</button>':'<button class="primary" data-action="switch">Nova carreira</button>')+'</div>';
+      content+='<section><h2>Plano de jogo</h2><div class="row"><label for="formation">Formação</label><select id="formation">'+Object.keys(formations).map(f=>option(f,f,state.formation)).join('')+'</select></div><div class="row"><label for="tactic">Postura</label><select id="tactic">'+Object.keys(tactics).map(t=>option(t,t,state.tactic)).join('')+'</select></div>'+setPieceFields(lineup)+'<p>Retranca reforça a defesa e reduz a criação. Ataque insano faz o oposto. As mudanças antes do jogo definem seu time titular para as próximas rodadas.</p></section><details open><summary><strong>Time que vai a campo</strong> <small>· Overall em campo '+formatOverall(sideProfile(state,state.club,lineup,[]).overall)+'</small></summary>'+pitchLineup(lineup)+'</details><div class="kickoff">'+(next?'<button class="primary" data-action="begin" '+(lineup.includes(null)?'disabled':'')+'>Começar partida</button>':'<button class="primary" data-action="replay">Novo Jogo rápido</button>')+'</div>';
     }else if(tab==='plantel'){
       content=renderSquad(state,profilePlayer,escapeText);
     }else if(tab==='artilharia'){
@@ -297,7 +325,7 @@ export function createView(app,{state,collection,tab,saved,switching,selectedSlo
     }else{
       content='<section><h2>Classificação</h2>'+standingsTable(rows)+'</section><section class="calendar"><h2>Histórico e calendário</h2>'+schedule.map((games,i)=>'<details '+(i===round||i===round-1?'open':'')+'><summary>Rodada '+(i+1)+'</summary>'+games.map(([h,a],j)=>{const m=state.rounds[i]?.[j];return matchRow(h,a,m);}).join('')+'</details>').join('')+'</section>';
     }
-    app.innerHTML=header+nav+content+'<p class="notice" role="status">'+(saved?'':'O navegador bloqueou o salvamento local.')+'</p>';
+    app.innerHTML=header+nav+content+'<p class="notice" role="status">'+(saved?'':'O navegador bloqueou o salvamento local.')+'</p>'+modal;
   }
 
   return {renderScreen,updateLiveEvents};
