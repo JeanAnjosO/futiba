@@ -71,9 +71,9 @@ base={
 centerbackDefense={'interception':.30,'effective_clearance':.25,'outfielder_block':.20,'total_tackle':.10,'error_lead_to_shot':.15}
 keeper={'goalkeeping':{'_goals_prevented':.65,'_save_percentage':.20,'total_high_claim':.10,'total_keeper_sweeper':.05},
         'progression':{'accurate_pass':.55,'accurate_long_balls':.45}}
-# Homem gol e armador são confirmados exclusivamente na revisão individual.
+# Homem gol, Armador e Interceptação são confirmados na revisão individual.
 thresholds={'longPass':('accurate_long_balls',.80,1),'dribble':('won_contest',.80,.75),
-            'interception':('interception',.80,.5),'tackle':('total_tackle',.80,1)}
+            'tackle':('total_tackle',.80,1)}
 # A bola aérea tem confirmação individual, pois o portal não oferece esse ranking em massa.
 individual=json.loads(args.individual.read_text()) if args.individual else {}
 output=[]

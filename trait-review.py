@@ -6,6 +6,7 @@ from pathlib import Path
 SEASON = "2026"
 COMPETITION = 268
 MINUTES = 900
+INTERCEPTION_ROLES = {"ZAG", "LD", "LE", "VOL"}
 OUTFIELD = {
     "scorer", "heading", "aerialDefense", "longShot", "longPass", "freeKick",
     "penalty", "interception", "tackle", "pace", "dribble", "playmaker",
@@ -71,31 +72,32 @@ def review(player, profile, extra):
         result("distribution", rank >= 75 and accuracy >= 45,
                f"{balls:g} bolas longas certas, {accuracy:g}% de acerto", minutes >= MINUTES and balls >= 30)
         actions, per90, rank = fields("keeper_sweeper")
-        result("sweeper", rank >= 80 and per90 >= .50,
+        result("sweeper", rank >= 80 and per90 >= .50 and actions >= 8,
                f"{actions:g} intervenções fora do gol, {per90:.2f}/90",
                minutes >= MINUTES and "keeper_sweeper" in stats)
 
     def open_play():
         non_penalty = [s for s in shots if s.get("situation") != "Penalty" and not s.get("isOwnGoal")]
         shot_sample = "shots" in stats and len(shots) >= max(15, .9 * count("shots"))
-        goals = sum(s.get("eventType") == "Goal" for s in non_penalty)
-        _, npxg, rank_xg = fields("non_penalty_xg")
+        scoring_shots = [s for s in shots if s.get("eventType") == "Goal" and not s.get("isOwnGoal")]
+        goals = len(scoring_shots)
+        scoring_matches = len({s["matchId"] for s in scoring_shots if s.get("matchId")})
         role = player["role"]
-        # A eficiência recente precisa vir acompanhada de volume e função.
+        # Pênaltis entram na frequência de gols; seu aproveitamento tem selo próprio.
         scorer_minimum = {
-            "ATA": (1500, 8, .30, .28, 65),
-            "PE": (1800, 10, .40, .40, 80),
-            "PD": (1800, 10, .40, .40, 80),
-            "MEI": (2000, 12, .40, .40, 85),
-            "ME": (2000, 12, .40, .40, 85),
-            "MD": (2000, 12, .40, .40, 85),
+            "ATA": (1500, 8, .30),
+            "PE": (1800, 10, .40),
+            "PD": (1800, 10, .40),
+            "MEI": (2000, 12, .40),
+            "ME": (2000, 12, .40),
+            "MD": (2000, 12, .40),
         }
         if role in scorer_minimum:
-            sample, total, rate, xg, percentile = scorer_minimum[role]
+            sample, total, rate = scorer_minimum[role]
             result("scorer", goals >= total and goals * 90 / max(1, minutes) >= rate
-                   and npxg >= xg and rank_xg >= percentile,
-                   f"{goals} gols sem pênalti e {npxg:.2f} xG sem pênalti/90",
-                   minutes >= sample and shot_sample and "non_penalty_xg" in stats)
+                   and scoring_matches >= (total + 1) // 2,
+                   f"{goals} gols em {scoring_matches} partidas com gol, {goals * 90 / max(1, minutes):.2f}/90",
+                   minutes >= sample and shot_sample)
         headers = [s for s in non_penalty if s.get("shotType") == "Header"]
         headed_goals = sum(s.get("eventType") == "Goal" for s in headers)
         result("heading", headed_goals >= 3 and headed_goals / max(1, len(headers)) >= .15 and
@@ -121,15 +123,17 @@ def review(player, profile, extra):
         long_accuracy = count("long_ball_succeeeded_accuracy")
         result("longPass", rank >= 80 and per90 >= 1.25 and long_accuracy >= 50,
                f"{long:g} passes longos certos, {long_accuracy:g}% de acerto", minutes >= MINUTES and long >= 25)
-        for trait, key, floor, label in [
-            ("interception", "interceptions", .65, "interceptações"), ("tackle", "matchstats.headers.tackles", 1.10, "desarmes")
-        ]:
-            num, rate, rank = fields(key)
-            result(trait, rank >= 80 and rate >= floor,
-                   f"{num:g} {label}, {rate:.2f}/90", minutes >= MINUTES and key in stats)
+        interceptions, rate, rank = fields("interceptions")
+        result("interception", interceptions >= 20 and rate >= .65 and rank >= 80,
+               f"{interceptions:g} interceptações, {rate:.2f}/90",
+               role in INTERCEPTION_ROLES and minutes >= 1200 and "interceptions" in stats)
+        tackles, rate, rank = fields("matchstats.headers.tackles")
+        result("tackle", tackles >= 20 and rate >= 1.10 and rank >= 80,
+               f"{tackles:g} desarmes, {rate:.2f}/90",
+               minutes >= MINUTES and "matchstats.headers.tackles" in stats)
         dribbles, rate, rank = fields("dribbles_succeeded")
         dribble_accuracy = count("won_contest_subtitle")
-        result("dribble", rank >= 80 and rate >= .90 and dribble_accuracy >= 48,
+        result("dribble", rank >= 80 and rate >= .90 and dribbles >= 20 and dribble_accuracy >= 48,
                f"{dribbles:g} dribles certos, {dribble_accuracy:g}% de acerto",
                minutes >= MINUTES and dribble_accuracy > 0 and dribbles / (dribble_accuracy / 100) >= 29.5)
         chances, chance_rate, chance_rank = fields("chances_created")

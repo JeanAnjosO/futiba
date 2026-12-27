@@ -1,7 +1,7 @@
 import { scoutSeason } from './scout-data.js?v=1.16';
-import { roster } from './roster.js?v=1.25';
-import { positionLevel, squadStatistics } from './engine.js?v=1.25';
-import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.25';
+import { roster } from './roster.js?v=1.26';
+import { positionLevel, squadStatistics } from './engine.js?v=1.26';
+import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.26';
 
 const groups=[
   ['Goleiros',['GOL']],
