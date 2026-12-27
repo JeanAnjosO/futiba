@@ -18,7 +18,7 @@ export function createMatchAudio(enabled) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       context ??= new AudioContext();
       const resume = context.state === 'running' ? Promise.resolve() : context.resume();
-      loading ??= fetch(new URL('./match-effects.mp3?v=1.22', import.meta.url))
+      loading ??= fetch(new URL('./match-effects.mp3?v=1.23', import.meta.url))
         .then(response => {
           if (!response.ok) throw new Error('Could not load match effects');
           return response.arrayBuffer();

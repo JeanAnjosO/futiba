@@ -6,7 +6,7 @@ import { defaultLineup, availableLineup, slots, playerAvailability, updateRemain
 import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.19';
 import { createView, clockLabel } from './view.js?v=1.21';
 
-import { createMatchAudio } from './match-audio.js?v=1.22';
+import { createMatchAudio } from './match-audio.js?v=1.23';
 
 const app=document.querySelector('#app');
 const collection=readCareers(window);
