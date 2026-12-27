@@ -1,5 +1,5 @@
-import { clubs, roster } from './roster.js?v=1.24';
-import { slots, playerAvailability, samePlayerGroup, positionLevel, fitLineup } from './engine.js?v=1.24';
+import { clubs, roster } from './roster.js?v=1.25';
+import { slots, playerAvailability, samePlayerGroup, positionLevel, fitLineup } from './engine.js?v=1.25';
 
 const saveKey='futiba-careers-v2';
 const legacySaveKey='futiba-elencos-2026-v1';

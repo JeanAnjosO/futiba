@@ -1,5 +1,5 @@
-import { expansion2026 } from './expansion-2026.js?v=1.24';
-import { playerProfile } from './profiles.js?v=1.24';
+import { expansion2026 } from './expansion-2026.js?v=1.25';
+import { playerProfile } from './profiles.js?v=1.25';
 import { pilotRatings, marketRating, reviewOverall } from './ratings.js?v=1.16';
 
 const clubs = [

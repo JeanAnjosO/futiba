@@ -1,4 +1,4 @@
-import { expansion2026 } from './expansion-2026.js?v=1.24';
+import { expansion2026 } from './expansion-2026.js?v=1.25';
 import { profileData } from './profile-data.js';
 import { traitAudit } from './trait-audit.js?v=1.19';
 import { scoutData } from './scout-data.js?v=1.16';

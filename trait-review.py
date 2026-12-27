@@ -81,14 +81,21 @@ def review(player, profile, extra):
         goals = sum(s.get("eventType") == "Goal" for s in non_penalty)
         _, npxg, rank_xg = fields("non_penalty_xg")
         role = player["role"]
-        forward = role in {"ATA", "PE", "PD"}
-        attacking_midfielder = role in {"MEI", "ME", "MD"}
-        goals_per90 = goals * 90 / max(1, minutes)
-        striker_standard = forward and goals >= 6 and goals_per90 >= .30 and npxg >= .20 and rank_xg >= 65
-        midfielder_exception = attacking_midfielder and goals >= 10 and goals_per90 >= .34 and npxg >= .28 and rank_xg >= 80
-        result("scorer", striker_standard or midfielder_exception,
-               f"{goals} gols sem pênalti e {npxg:.2f} xG sem pênalti/90",
-               minutes >= MINUTES and shot_sample and (forward or attacking_midfielder))
+        # A eficiência recente precisa vir acompanhada de volume e função.
+        scorer_minimum = {
+            "ATA": (1500, 8, .30, .28, 65),
+            "PE": (1800, 10, .40, .40, 80),
+            "PD": (1800, 10, .40, .40, 80),
+            "MEI": (2000, 12, .40, .40, 85),
+            "ME": (2000, 12, .40, .40, 85),
+            "MD": (2000, 12, .40, .40, 85),
+        }
+        if role in scorer_minimum:
+            sample, total, rate, xg, percentile = scorer_minimum[role]
+            result("scorer", goals >= total and goals * 90 / max(1, minutes) >= rate
+                   and npxg >= xg and rank_xg >= percentile,
+                   f"{goals} gols sem pênalti e {npxg:.2f} xG sem pênalti/90",
+                   minutes >= sample and shot_sample and "non_penalty_xg" in stats)
         headers = [s for s in non_penalty if s.get("shotType") == "Header"]
         headed_goals = sum(s.get("eventType") == "Goal" for s in headers)
         result("heading", headed_goals >= 3 and headed_goals / max(1, len(headers)) >= .15 and
@@ -125,11 +132,16 @@ def review(player, profile, extra):
         result("dribble", rank >= 80 and rate >= .90 and dribble_accuracy >= 48,
                f"{dribbles:g} dribles certos, {dribble_accuracy:g}% de acerto",
                minutes >= MINUTES and dribble_accuracy > 0 and dribbles / (dribble_accuracy / 100) >= 29.5)
-        changes, chance_rate, chance_rank = fields("chances_created")
+        chances, chance_rate, chance_rank = fields("chances_created")
         _, xa, xa_rank = fields("expected_assists")
         _, big, big_rank = fields("big_chance_created_team_title")
-        result("playmaker", xa_rank >= 80 and xa >= .11 and (chance_rank >= 80 or big_rank >= 80 and big >= .22),
-               f"{changes:g} chances criadas, {chance_rate:.2f}/90 e {xa:.2f} xA/90", minutes >= MINUTES and "expected_assists" in stats)
+        # Criação de chances de um lateral ou de um atacante não basta para
+        # caracterizar a função de organizar o jogo.
+        result("playmaker", chances >= 25 and chance_rate >= 1.25 and xa_rank >= 80 and xa >= .13
+               and (chance_rank >= 80 or big_rank >= 80 and big >= .22),
+               f"{chances:g} chances criadas, {chance_rate:.2f}/90 e {xa:.2f} xA/90",
+               role in {"VOL", "MC", "MEI", "ME", "MD"} and minutes >= 1500
+               and {"chances_created", "expected_assists"} <= stats.keys())
 
     if keeper:
         saves_group()

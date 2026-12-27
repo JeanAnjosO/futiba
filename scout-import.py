@@ -71,8 +71,9 @@ base={
 centerbackDefense={'interception':.30,'effective_clearance':.25,'outfielder_block':.20,'total_tackle':.10,'error_lead_to_shot':.15}
 keeper={'goalkeeping':{'_goals_prevented':.65,'_save_percentage':.20,'total_high_claim':.10,'total_keeper_sweeper':.05},
         'progression':{'accurate_pass':.55,'accurate_long_balls':.45}}
-thresholds={'scorer':('goals',.80,.30),'playmaker':('expected_assists',.80,.10),'longPass':('accurate_long_balls',.80,1),
-            'dribble':('won_contest',.80,.75),'interception':('interception',.80,.5),'tackle':('total_tackle',.80,1)}
+# Homem gol e armador são confirmados exclusivamente na revisão individual.
+thresholds={'longPass':('accurate_long_balls',.80,1),'dribble':('won_contest',.80,.75),
+            'interception':('interception',.80,.5),'tackle':('total_tackle',.80,1)}
 # A bola aérea tem confirmação individual, pois o portal não oferece esse ranking em massa.
 individual=json.loads(args.individual.read_text()) if args.individual else {}
 output=[]
@@ -94,7 +95,7 @@ for club,team in enumerate(raw):
                 if weight>=.55:
                     blocks[name]=round(70+16*sum(val*w for val,w in q if val is not None)/weight,2)
             for trait,(key,cut,minimum) in thresholds.items():
-                if role=='GOL' or (trait in ('scorer','dribble') and role in ('ZAG','LAT')) or (trait=='scorer' and role=='CM'):continue
+                if role=='GOL' or (trait=='dribble' and role in ('ZAG','LAT')):continue
                 per=percentile(id,role,key)
                 if per is None:continue
                 if trait=='dribble':
