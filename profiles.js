@@ -1,6 +1,6 @@
-import { expansion2026 } from './expansion-2026.js?v=1.26';
+import { expansion2026 } from './expansion-2026.js?v=1.27';
 import { profileData } from './profile-data.js';
-import { traitAudit } from './trait-audit.js?v=1.26';
+import { traitAudit } from './trait-audit.js?v=1.27';
 import { scoutData } from './scout-data.js?v=1.16';
 
 export const profileSnapshot='2026-07-06';
@@ -54,7 +54,7 @@ export function playerProfile(club,player){
   const [birthDate,height,foot,nationality,marketValue,valueDate,contractEnd,source,marketHistory=[]]=expansion?.profile||profileData[club]?.[player.id]||[];
   const [stars=0,flag]=expansion?[expansion.stars,expansion.prospect?'prospect':null]:playerTags[club]?.[player.name]||[];
   const scout=expansion?.scout||scoutData[club]?.[player.id];
-  const assessment=expansion?.assessment||traitAudit[club]?.[player.id];
+  const assessment=traitAudit[club]?.[player.id];
   const traits=Object.keys(assessment?.confirmed||{});
   const age=ageOn(birthDate);
   // A intenção de se aposentar será comunicada pelo jogador no modo multitemporada.

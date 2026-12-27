@@ -1,10 +1,10 @@
-import { playerProfile } from './profiles.js?v=1.26';
-import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.26';
+import { playerProfile } from './profiles.js?v=1.27';
+import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.27';
 import { defaultLineup, availableLineup, slots, playerAvailability, updateRemaining, reserves,
   dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
-  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.26';
-import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.26';
-import { createView, clockLabel } from './view.js?v=1.26';
+  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.27';
+import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.27';
+import { createView, clockLabel } from './view.js?v=1.27';
 
 import { createMatchAudio } from './match-audio.js?v=1.23';
 

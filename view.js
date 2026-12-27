@@ -1,9 +1,9 @@
-import { playerProfile } from './profiles.js?v=1.26';
-import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js?v=1.26';
-import { clubs, roster, formations } from './roster.js?v=1.26';
+import { playerProfile } from './profiles.js?v=1.27';
+import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js?v=1.27';
+import { clubs, roster, formations } from './roster.js?v=1.27';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
-  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.26';
+  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.27';
 
 export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
