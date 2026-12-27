@@ -248,8 +248,25 @@ html:has(.squad-preview[open]),body:has(.squad-preview[open]){
 .squad-preview .modal-actions{flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
 .squad-preview .modal-actions button{flex:1 0 auto}
 
-.pitch-player.vacant{border-style:dashed;color:var(--dim)}
-.pitch-player.vacant[aria-pressed=true]{color:var(--ink)}
-.pitch-player.blocked{background:#212121;border-color:#b55b5b;color:var(--dim)}
-.pitch-player.blocked small,.pitch-player.blocked .pitch-role{color:#ffadad}
-.pitch-player.blocked[aria-pressed=true]{border-color:#ffc0c0}
+.game-header{margin-bottom:10px}
+.game-header>small{margin-right:auto}
+.header-actions{display:flex;gap:6px;margin-left:auto}
+.header-actions button{width:44px;min-height:44px;padding:0;line-height:1}
+.home-trigger{font-size:17px}
+.live-board,.parallel-live-section,.live-feed{margin:8px 0;padding:10px 12px}
+.live-match-meta{display:flex;justify-content:center;align-items:center;gap:10px}
+.live-match-meta #live-minute{color:var(--green);font-variant-numeric:tabular-nums}
+.live-board .clubs{margin:8px 0;gap:6px}
+.live-board .club-label{flex-direction:row;justify-content:center;gap:5px}
+.live-board .club-label .badge{width:25px;height:27px;font-size:8px}
+.live-board .club-label strong{font-size:clamp(11px,3vw,15px)}
+.live-board .club-overall{margin:2px 0;font-size:11px}
+.live-board .match-controls{gap:8px}
+.live-board .match-controls label{display:flex;align-items:center;gap:5px;font-size:12px}
+.live-board .match-controls button,.live-board .match-controls select{font-size:13px;padding:5px 9px}
+.parallel-live-section{padding-block:7px}
+.parallel-live-section h2{font-size:12px;margin:0 0 4px;color:var(--dim)}
+.parallel-live-section .parallel-scores{gap:5px}
+.parallel-live-section .parallel-score{font-size:11px;padding:2px 5px;gap:4px}
+.parallel-live-section .badge{width:18px;height:19px;font-size:7px}
+.live-feed h1{font-size:24px;margin:0 0 8px}

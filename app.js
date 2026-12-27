@@ -2,9 +2,9 @@ import { playerProfile } from './profiles.js?v=1.27';
 import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.27';
 import { defaultLineup, availableLineup, slots, playerAvailability, updateRemaining, reserves,
   dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
-  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.29';
+  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.27';
 import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.27';
-import { createView, clockLabel } from './view.js?v=1.29';
+import { createView, clockLabel } from './view.js?v=1.28';
 
 import { createMatchAudio } from './match-audio.js?v=1.23';
 
@@ -49,7 +49,7 @@ function closeHomeDialog(){
   render();
   const action={settings:'settings',pro:'pro',leave:'home'}[dialog];
   app.querySelector('[data-action="'+action+'"]')?.focus({preventScroll:true});
-  if(dialog==='leave')scheduleTick();
+  if(dialog==='leave'||dialog==='settings')scheduleTick();
 }
 function updateSpeed(speed){
   if(![1,2,4,8].includes(speed))return;
@@ -112,14 +112,10 @@ function togglePause(){
 }
 function pickSlot(target){
   const live=state.live;
-  if(live&&!live.paused&&!live.interval)return;
   const lineup=live?.lineup||availableLineup(state,state.club,state.formation,state.lineup);
   const roles=slots(live?.formation||state.formation);
-  const removed=live?dismissed(state.club,live.events.filter(event=>event.minute<=live.minute)):new Set();
-  const active=index=>lineup[index]!==null&&!removed.has(lineup[index]);
-  const canSwap=swapFrom!==null&&target!==swapFrom&&
-    (roles[target]==='GOL')===(roles[swapFrom]==='GOL')&&
-    (live?active(target)||active(swapFrom):active(target)&&active(swapFrom));
+  const canSwap=swapFrom!==null&&target!==swapFrom&&lineup[target]!==null&&lineup[swapFrom]!==null&&
+    (roles[target]==='GOL')===(roles[swapFrom]==='GOL');
   if(canSwap){
     if(live){
       [live.lineup[target],live.lineup[swapFrom]]=[live.lineup[swapFrom],live.lineup[target]];
@@ -344,10 +340,14 @@ app.addEventListener('click',event=>{
     collection.careers=collection.careers.filter(career=>career.id!==deleteCareerId);
     deleteCareerId=null;save();render();
   }
-  if(b.dataset.action==='home')openHome();
+  if(b.dataset.action==='home'||b.dataset.action==='switch')openHome();
   if(b.dataset.action==='quick'){page='clubs';render();}
   if(b.dataset.action==='careers'){page='saves';render();}
-  if(['settings','pro'].includes(b.dataset.action)){homeDialog=b.dataset.action;render();}
+  if(['settings','pro'].includes(b.dataset.action)){
+    if(b.dataset.action==='settings')clearTimeout(timer);
+    homeDialog=b.dataset.action;
+    render();
+  }
   if(b.dataset.action==='close-home-dialog')closeHomeDialog();
   if(b.dataset.action==='leave-quick')goHome();
   if(b.dataset.profile!==undefined){profilePlayer=Number(b.dataset.profile);render();}
@@ -423,21 +423,14 @@ app.addEventListener('change',event=>{
       if(!formations[select.value])return;
       swapFrom=null;
       live.formation=select.value;
-      const unavailable=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
-      const previous=live.lineup;
-      live.lineup=fitLineup(state.club,live.formation,previous.filter(id=>!unavailable.has(id)));
-      // Os cartões ocupam apenas as vagas deixadas pelos jogadores disponíveis.
-      const markers=previous.filter(id=>unavailable.has(id));
-      for(const index of live.lineup.keys()){
-        if(live.lineup[index]===null&&markers.length)live.lineup[index]=markers.shift();
-      }
+      live.lineup=fitLineup(state.club,live.formation,live.lineup);
     }else{
       const index=Number(select.dataset.sub);
       const outgoing=live.lineup[index];
       const player=roster[state.club].find(candidate=>candidate.id===outgoing);
       const incoming=Number(select.value);
       const reds=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
-      if(select.value===''||!player||reds.has(outgoing)||!reserves(state,live,player).some(candidate=>candidate.id===incoming))return;
+      if(select.value===''||reds.has(outgoing)||!reserves(state,live,player).some(candidate=>candidate.id===incoming))return;
       live.lineup[index]=incoming;
       live.subbedOut.push(outgoing);
       if(!live.interval)live.stoppage[live.half-1]++;

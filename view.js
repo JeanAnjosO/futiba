@@ -3,7 +3,7 @@ import { renderSquad, renderSquadPreview, stars, traitIcons, traitLabels } from 
 import { clubs, roster, formations } from './roster.js?v=1.27';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
-  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.29';
+  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.27';
 
 export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
@@ -26,7 +26,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
   function shortName(player){
     return player?.name||'Sem jogador';
   }
-  function pitchField(lineup,formation=state.formation,removed=new Set()){
+  function pitchField(lineup,expelled=new Set(),formation=state.formation){
     const roles=slots(formation);
     const team=roster[state.club];
     let index=roles.length;
@@ -37,21 +37,18 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
         const profile=player&&playerProfile(state.club,player);
         const traits=profile?.traits||[];
         const fit=player&&isRecommended(player,roles[slot]);
-        const blocked=removed.has(lineup[slot]);
-        const vacant=state.live&&lineup[slot]===null;
-        const injured=blocked&&state.live?.events.some(event=>event.forcedOff&&event.playerId===lineup[slot]&&event.club===state.club);
-        const status=blocked?(injured?'Contundido':'🟥 Expulso'):player?positionLevel(player,roles[slot]):'—';
-        return '<button class="pitch-player'+(blocked?' blocked':vacant?' vacant':player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(traits.length?' title="'+escapeText(traitLabels(traits))+'"':'')+'>'+
-          '<span class="pitch-role">'+roles[slot]+(player&&!blocked&&!fit?' ⚠':'')+'</span><strong>'+
-          (vacant?'Vaga':shortName(player))+'</strong><small>'+status+'</small><span class="pitch-profile">'+(profile&&!blocked?stars(profile.stars)+traitIcons(traits):'')+'</span></button>';
+        const red=expelled.has(lineup[slot]);
+        const injured=state.live?.events.some(event=>event.forcedOff&&event.playerId===lineup[slot]&&event.club===state.club);
+        return '<button class="pitch-player'+(player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(red?' disabled':'')+(traits.length?' title="'+escapeText(traitLabels(traits))+'"':'')+'>'+
+          '<span class="pitch-role">'+roles[slot]+(player&&!fit?' ⚠':'')+'</span><strong>'+
+          shortName(player)+'</strong><small>'+(red?(injured?'Contundido':'Expulso'):player?positionLevel(player,roles[slot]):'—')+'</small><span class="pitch-profile">'+(profile?stars(profile.stars)+traitIcons(traits):'')+'</span></button>';
       }).join('');
       return '<div class="pitch-line">'+markers+'</div>';
     }).join('');
     const selected=team.find(player=>player.id===lineup[selectedSlot]);
     const profile=selected&&playerProfile(state.club,selected);
     const caption=profile?.traits.length?'<p class="pitch-attributes"><strong>'+escapeText(selected.name)+'</strong> · '+traitLabels(profile.traits)+'</p>':'';
-    const help=state.live&&(removed.size||lineup.includes(null))?'Toque em um jogador em campo e no card bloqueado para ocupar a vaga.':'Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.';
-    return '<p class="pitch-help"><small>'+help+'</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>'+caption;
+    return '<p class="pitch-help"><small>Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>'+caption;
   }
   function pitchLineup(lineup){
     const roles=slots(state.formation);
@@ -75,11 +72,11 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
     return label+'<small class="club-overall"'+(id?' id="'+id+'"':'')+'>Overall '+formatOverall(value)+'</small>';
   }
   function renderTacticalPause(live){
-    const removed=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
+    const reds=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
     const player=roster[state.club].find(candidate=>candidate.id===live.lineup[selectedSlot]);
     const role=slots(live.formation)[selectedSlot];
     const options=reserves(state,live,player);
-    const control=(!player||removed.has(player.id))?'<small>Escolha um jogador em campo para mover para cá</small>':live.subbedOut.length>=substitutionLimit?'<small>Limite de substituições atingido</small>':options.length?
+    const control=reds.has(player.id)?'<small>Fora da partida</small>':live.subbedOut.length>=substitutionLimit?'<small>Limite de substituições atingido</small>':options.length?
       '<select id="pitch-sub" data-sub="'+selectedSlot+'" aria-label="Substituir '+player.name+'">'+
       option('','Escolher reserva','')+playerOptions(options,role,null)+'</select>':
       '<small>Sem reserva disponível</small>';
@@ -88,8 +85,8 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
       '<div class="row"><label for="live-formation">Formação</label><select id="live-formation">'+
       Object.keys(formations).map(f=>option(f,f,live.formation)).join('')+'</select></div>'+
       '<h3>Substituições <small>· '+live.subbedOut.length+'/'+substitutionLimit+' realizadas</small></h3>'+
-      pitchField(live.lineup,live.formation,removed)+'<div class="row player-row tactical-row"><span class="player-name"><small>'+role+'</small> '+
-      (player?.name||'Vaga')+'</span><div class="player-field">'+control+'</div></div></section>';
+      pitchField(live.lineup,reds,live.formation)+'<div class="row player-row tactical-row"><span class="player-name"><small>'+role+'</small> '+
+      player.name+'</span><div class="player-field">'+control+'</div></div></section>';
   }
   function decisionMarkup(live){
     const drama=live.penaltyDrama;
@@ -154,7 +151,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
   }
   function parallelSection(round,finished,minute){
     if(round.length<2)return '';
-    return '<section><h2>'+(finished?'Resultados da rodada':'Outros jogos da rodada')+'</h2><div class="parallel-scores"'+
+    return '<section'+(finished?'':' class="parallel-live-section"')+'><h2>'+(finished?'Resultados da rodada':'Outros jogos da rodada')+'</h2><div class="parallel-scores"'+
       (finished?'':' id="parallel-live" aria-live="polite"')+'>'+parallelScores(round,finished,minute)+'</div></section>';
   }
   function eventLine(event,score){
@@ -196,15 +193,18 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
   function renderLive(header){
     const live=state.live;
     const {h,a}=matchForClub(live.matches,state.club);
-    app.innerHTML=header+'<section class="hero"><small>Rodada '+(state.rounds.length+1)+' · '+(live.interval?'Intervalo':live.half+'º tempo'+(live.paused||live.decision?' · Pausada':''))+'</small><h1>Em campo</h1>'+
-      '<strong id="live-minute">'+clockLabel(live)+'</strong><div class="clubs"><div>'+overallMarkup(h,0,'live-overall-'+h)+'</div>'+
+    const phase=live.interval?'Intervalo':live.half+'º tempo'+(live.paused||live.decision?' · Pausada':'');
+    app.innerHTML=header+'<section class="hero live-board" aria-label="Placar da partida">'+
+      '<div class="live-match-meta"><small>Rodada '+(state.rounds.length+1)+' · '+phase+'</small>'+
+      '<strong id="live-minute">'+clockLabel(live)+'</strong></div>'+
+      '<div class="clubs"><div>'+overallMarkup(h,0,'live-overall-'+h)+'</div>'+
       '<b class="score" id="live-score">0 × 0</b><div>'+overallMarkup(a,0,'live-overall-'+a)+'</div></div>'+
       '<div class="match-controls"><label>Velocidade <select id="speed">'+[1,2,4,8].map(speed=>option(speed,speed+'×',state.live.speed)).join('')+
       '</select></label>'+(live.interval?'<button class="primary" data-action="second-half">Começar segundo tempo</button>':
         (live.decision||live.penaltyDrama)?'':'<button class="primary" data-action="pause">'+(live.paused?'Retomar partida':'Pausar partida')+'</button>')+
       '</div></section>'+parallelSection(live.matches,false,live.minute)+decisionMarkup(live)+
       (live.paused||live.interval?renderTacticalPause(live):'')+
-      '<section><h2>Lances</h2><ul class="feed" id="live-events" aria-live="polite"></ul></section>';
+      '<section class="live-feed"><h1>Ao vivo</h1><ul class="feed" id="live-events" aria-live="polite"></ul></section>';
     updateLiveEvents();
   }
   const crest=id=>'<span class="badge club-'+id+'" aria-hidden="true">'+clubs[id].short+'</span>';
@@ -241,6 +241,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
   }
   const brand='<span class="brand" aria-label="Futiba">futiba<span class="brand-ball" aria-hidden="true"></span></span>';
 
+  const settingsButton='<button class="settings-trigger" data-action="settings" aria-label="Configurações" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button>';
   function renderHomeDialog(){
     const close='<button class="secondary" data-action="close-home-dialog">Fechar</button>';
     const dialogs={
@@ -257,7 +258,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
 
   function renderScreen(){
     if(page==='home'){
-      app.innerHTML='<div class="start-screen"><div class="start-top"><button class="settings-trigger" data-action="settings" aria-label="Configurações" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button></div>'+
+      app.innerHTML='<div class="start-screen"><div class="start-top">'+settingsButton+'</div>'+
         '<div class="start-main"><div class="start-brand"><h1>'+brand+'</h1></div>'+
         '<div class="start-modes"><button class="start-mode start-mode-quick" data-action="quick"><span><strong>Jogo rápido</strong><small>Escolha seu clube e dispute o campeonato com 8 times.</small></span><span class="mode-label">Grátis</span></button>'+
         '<button class="start-mode start-mode-career" data-action="pro" aria-haspopup="dialog"><span><strong>Modo carreira</strong><small>Temporadas e transferências. Em breve.</small></span><span class="mode-label">🔒 Pro</span></button></div>'+
@@ -268,8 +269,9 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
     }
     const showMenu=state&&!state.live&&!state.showResult;
     const menuButton=showMenu?'<button class="menu-trigger" data-action="open-menu" aria-haspopup="dialog" aria-expanded="'+menuOpen+'" aria-label="Abrir menu do campeonato"><span aria-hidden="true">☰</span></button>':'';
-    const header='<header>'+menuButton+brand+'<small>'+(quick||page==='clubs'?'Jogo rápido':'Elencos de 2026')+
-      '</small><button data-action="home">Início</button></header>';
+    const modal=homeDialog?renderHomeDialog():'';
+    const header='<header class="game-header">'+menuButton+brand+'<small>'+(quick||page==='clubs'?'Jogo rápido':'Elencos de 2026')+
+      '</small><div class="header-actions"><button class="home-trigger" data-action="home" aria-label="Início"><span aria-hidden="true">🏠</span></button>'+settingsButton+'</div></header>';
     if(page==='saves'){
       const list=collection.careers.map(career=>{
         const name=escapeText(career.name);
@@ -282,16 +284,16 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
       const deleting=collection.careers.find(career=>career.id===deleteCareerId);
       app.innerHTML=header+'<section><h1>Campeonatos salvos</h1><div class="picker">'+list+
         '</div></section>'+
-        (deleting?'<dialog class="game-modal" aria-labelledby="delete-heading"><h2 id="delete-heading">Excluir carreira?</h2><p>O progresso de <strong>'+escapeText(deleting.name)+'</strong> será apagado.</p><div class="modal-actions"><button autofocus class="secondary" data-action="cancel-delete">Cancelar</button><button class="danger" data-action="confirm-delete">Excluir carreira</button></div></dialog>':'');
+        modal+(deleting?'<dialog class="game-modal" aria-labelledby="delete-heading"><h2 id="delete-heading">Excluir carreira?</h2><p>O progresso de <strong>'+escapeText(deleting.name)+'</strong> será apagado.</p><div class="modal-actions"><button autofocus class="secondary" data-action="cancel-delete">Cancelar</button><button class="danger" data-action="confirm-delete">Excluir carreira</button></div></dialog>':'');
       return;
     }
     if(page==='clubs'){
       app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>'<button aria-haspopup="dialog" data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+'</section>';
       if(previewClub!==null)app.insertAdjacentHTML('beforeend',
         renderSquadPreview(previewClub,clubs[previewClub].name,profilePlayer,escapeText));
+      if(modal)app.insertAdjacentHTML('beforeend',modal);
       return;
     }
-    const modal=homeDialog?renderHomeDialog():'';
     if(state.live){renderLive(header);app.insertAdjacentHTML('beforeend',modal);return;}
     if(state.showResult){
       const match=matchForClub(state.rounds.at(-1),state.club);
