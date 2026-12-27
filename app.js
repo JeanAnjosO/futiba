@@ -6,7 +6,7 @@ import { defaultLineup, availableLineup, slots, playerAvailability, updateRemain
 import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.19';
 import { createView, clockLabel } from './view.js?v=1.21';
 
-import { createMatchAudio } from './match-audio.js?v=1.21';
+import { createMatchAudio } from './match-audio.js?v=1.22';
 
 const app=document.querySelector('#app');
 const collection=readCareers(window);
@@ -303,7 +303,7 @@ app.addEventListener('click',event=>{
     return;
   }
   const b=event.target.closest('button'); if(!b)return;
-  if(b.dataset.action==='quick'||b.dataset.career!==undefined||b.dataset.action==='begin')sound.unlock();
+  if(b.dataset.action==='quick'||b.dataset.career!==undefined||['begin','second-half','pause','confirm-incident'].includes(b.dataset.action))sound.unlock();
   if(b.dataset.club!==undefined)start(Number(b.dataset.club));
   if(b.dataset.career!==undefined)loadCareer(b.dataset.career);
   if(b.dataset.deleteCareer!==undefined){deleteCareerId=b.dataset.deleteCareer;render();}
