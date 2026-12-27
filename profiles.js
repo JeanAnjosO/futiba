@@ -1,5 +1,5 @@
 import { profileData } from './profile-data.js';
-import { traitAudit } from './trait-audit.js?v=1.18';
+import { traitAudit } from './trait-audit.js?v=1.19';
 import { scoutData } from './scout-data.js?v=1.16';
 
 export const profileSnapshot='2026-07-06';

@@ -1,5 +1,5 @@
-import { playerProfile } from './profiles.js?v=1.18';
-import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.18';
+import { playerProfile } from './profiles.js?v=1.19';
+import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.19';
 
 export function matchForClub(round,club){
   return round.find(match=>match.h===club||match.a===club);

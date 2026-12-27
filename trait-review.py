@@ -81,10 +81,14 @@ def review(player, profile, extra):
         goals = sum(s.get("eventType") == "Goal" for s in non_penalty)
         _, npxg, rank_xg = fields("non_penalty_xg")
         role = player["role"]
-        role_is_advanced = role in {"ATA", "PE", "PD", "MEI", "ME", "MD"}
-        result("scorer", goals >= 6 and goals * 90 / max(1, minutes) >= .30 and npxg >= .20 and rank_xg >= 65,
+        forward = role in {"ATA", "PE", "PD"}
+        attacking_midfielder = role in {"MEI", "ME", "MD"}
+        goals_per90 = goals * 90 / max(1, minutes)
+        striker_standard = forward and goals >= 6 and goals_per90 >= .30 and npxg >= .20 and rank_xg >= 65
+        midfielder_exception = attacking_midfielder and goals >= 10 and goals_per90 >= .34 and npxg >= .28 and rank_xg >= 80
+        result("scorer", striker_standard or midfielder_exception,
                f"{goals} gols sem pênalti e {npxg:.2f} xG sem pênalti/90",
-               minutes >= MINUTES and shot_sample and (role_is_advanced or goals >= 6))
+               minutes >= MINUTES and shot_sample and (forward or attacking_midfielder))
         headers = [s for s in non_penalty if s.get("shotType") == "Header"]
         headed_goals = sum(s.get("eventType") == "Goal" for s in headers)
         result("heading", headed_goals >= 3 and headed_goals / max(1, len(headers)) >= .15 and
