@@ -237,3 +237,13 @@ html:has(.career-drawer[open],.squad-modal[open]),body:has(.career-drawer[open],
 
 .badge.club-6{--club:#171717;--club-ink:#fff}
 .badge.club-7{--club:#791534;--club-ink:#fff}
+
+html:has(.squad-preview[open]),body:has(.squad-preview[open]){
+  overflow:hidden;overscroll-behavior:none
+}
+.squad-preview{width:min(calc(100% - 24px),600px);height:min(85dvh,760px)}
+.squad-preview[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.preview-roster{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.preview-roster h2{margin:12px 0 8px}
+.squad-preview .modal-actions{flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
+.squad-preview .modal-actions button{flex:1 0 auto}

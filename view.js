@@ -1,5 +1,5 @@
 import { playerProfile } from './profiles.js?v=1.27';
-import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js?v=1.27';
+import { renderSquad, renderSquadPreview, stars, traitIcons, traitLabels } from './squad-view.js?v=1.28';
 import { clubs, roster, formations } from './roster.js?v=1.27';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
@@ -9,7 +9,7 @@ export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
 }
 
-export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog}){
+export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog,previewClub}){
   function escapeText(value){
     return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   }
@@ -283,7 +283,9 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
       return;
     }
     if(page==='clubs'){
-      app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>'<button data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+'</section>';
+      app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>'<button aria-haspopup="dialog" data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+'</section>';
+      if(previewClub!==null)app.insertAdjacentHTML('beforeend',
+        renderSquadPreview(previewClub,clubs[previewClub].name,profilePlayer,escapeText));
       return;
     }
     const modal=homeDialog?renderHomeDialog():'';

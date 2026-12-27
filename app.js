@@ -4,7 +4,7 @@ import { defaultLineup, availableLineup, slots, playerAvailability, updateRemain
   dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
   prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.27';
 import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.27';
-import { createView, clockLabel } from './view.js?v=1.27';
+import { createView, clockLabel } from './view.js?v=1.28';
 
 import { createMatchAudio } from './match-audio.js?v=1.23';
 
@@ -13,13 +13,13 @@ const collection=readCareers(window);
 const sound=createMatchAudio(collection.sound!==false);
 let state, page='home', quick=false, homeDialog=null;
 let tab='elenco', saved=true, timer, selectedSlot=0, swapFrom=null, deleteCareerId=null, previousScreen='';
-let profilePlayer=null, menuOpen=false, rankingTab='goals';
+let previewClub=null, profilePlayer=null, menuOpen=false, rankingTab='goals';
 
 function save(){
   if(!quick)saved=writeCareers(window,collection);
 }
 function currentView(){
-  return createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog});
+  return createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog,previewClub});
 }
 function goHome(){
   sound.stop();
@@ -27,6 +27,8 @@ function goHome(){
   state=undefined;
   page='home';
   quick=false;
+  previewClub=null;
+  profilePlayer=null;
 
   swapFrom=null;
   menuOpen=false;
@@ -55,7 +57,7 @@ function updateSpeed(speed){
   writeCareers(window,collection);
 }
 function beginMatch(){
-  if(state.live)return;
+  if(page!=='game'||state.live)return;
   const live=createLiveMatch(state,collection.speed);
   if(!live)return;
   swapFrom=null;
@@ -74,8 +76,24 @@ function loadCareer(id){
   tab='elenco';selectedSlot=0;swapFrom=null;
   restorePositions(state);save();render();scheduleTick();
 }
-function start(club){
+function preview(club){
   if(!clubs[club]||page!=='clubs')return;
+  previewClub=club;
+  profilePlayer=null;
+  render();
+}
+function closePreview(){
+  const club=previewClub;
+  previewClub=null;
+  profilePlayer=null;
+  render();
+  app.querySelector('[data-club="'+club+'"]')?.focus({preventScroll:true});
+}
+function start(){
+  if(previewClub===null||page!=='clubs')return;
+  const club=previewClub;
+  previewClub=null;
+  profilePlayer=null;
   state={club,league:'eight',positionSchema:1,rosterRevision:1,formation:clubDefaults[club].formation,
     tactic:'Equilibrada',lineup:defaultLineup(club),rounds:[]};
   page='game';
@@ -288,12 +306,19 @@ function render(){
     state.live?(state.live.interval?'intervalo':state.live.paused?'pausa':'jogo'):
     state.showResult?'resultado':tab;
   if(state?.live)prepareLiveSettings(state,state.live,collection.speed);
+  const previewScroll=app.querySelector('.preview-roster')?.scrollTop??0;
   currentView().renderScreen();
   if(screen!==previousScreen){
     previousScreen=screen;
     window.scrollTo(0,0);
   }
-  app.querySelector(homeDialog?'#home-dialog-title':'.game-modal')?.closest('dialog')?.showModal();
+  const dialog=app.querySelector(homeDialog?'#home-dialog-title':'.game-modal')?.closest('dialog');
+  dialog?.showModal();
+  const previewRoster=dialog?.querySelector('.preview-roster');
+  if(previewRoster){
+    previewRoster.scrollTop=previewScroll;
+    app.querySelector('.squad-modal')?.showModal();
+  }
 }
 function focusPitchMarker(){app.querySelector('.pitch-player[aria-pressed="true"]')?.focus({preventScroll:true});}
 app.addEventListener('click',event=>{
@@ -304,7 +329,9 @@ app.addEventListener('click',event=>{
   }
   const b=event.target.closest('button'); if(!b)return;
   if(b.dataset.action==='quick'||b.dataset.career!==undefined||['begin','second-half','pause','confirm-incident'].includes(b.dataset.action))sound.unlock();
-  if(b.dataset.club!==undefined)start(Number(b.dataset.club));
+  if(b.dataset.club!==undefined)preview(Number(b.dataset.club));
+  if(b.dataset.action==='close-preview')closePreview();
+  if(b.dataset.action==='start-league'){start();app.querySelector('.menu-trigger')?.focus({preventScroll:true});}
   if(b.dataset.career!==undefined)loadCareer(b.dataset.career);
   if(b.dataset.deleteCareer!==undefined){deleteCareerId=b.dataset.deleteCareer;render();}
   if(b.dataset.action==='confirm-incident')resolveDecision(app.querySelector('#incident-choice').value);
@@ -362,7 +389,8 @@ app.addEventListener('cancel',event=>{
     event.preventDefault();
     if(homeDialog){closeHomeDialog();return;}
     if(menuOpen)closeMenu();
-    if(profilePlayer!==null)closeProfile();
+    if(profilePlayer!==null){closeProfile();return;}
+    if(previewClub!==null){closePreview();return;}
     if(deleteCareerId!==null){deleteCareerId=null;render();}
   }
 },true);

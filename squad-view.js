@@ -63,28 +63,43 @@ function playerDialog(player,profile,stats,legacyRounds,escapeText){
     '<h3>Scout real</h3><small>FotMob · '+scoutSeason+'</small>'+
     (scout?'<dl class="squad-fields">'+rows([['Minutos',numbers.format(scout.minutes)],...scoutRows])+'</dl>':'')+
     '<p><small>'+scoutText+'</small></p>'+
-    '<h3>Na carreira</h3><dl class="squad-fields squad-totals">'+rows([
+    (stats?'<h3>Na carreira</h3><dl class="squad-fields squad-totals">'+rows([
       ['Jogos',legacyRounds&&stats.games===0?'—':stats.games],
       ['Gols',stats.goals],['Assistências',legacyRounds&&stats.assists===0?'—':stats.assists],
       ['Amarelos',stats.yellow],['Vermelhos',stats.red]])+'</dl>'+
-    (legacyRounds?'<small>Jogos e assistências são contabilizados a partir da versão 1.13. Gols e cartões incluem os registros anteriores disponíveis.</small>':'')+
+    (legacyRounds?'<small>Jogos e assistências são contabilizados a partir da versão 1.13. Gols e cartões incluem os registros anteriores disponíveis.</small>':''):'')+
     '</div><div class="modal-actions"><button class="secondary" data-action="close-profile">Fechar</button></div></dialog>';
 }
 
-export function renderSquad(state,profilePlayer,escapeText){
-  const players=roster[state.club];
-  const {totals,legacyRounds}=squadStatistics(state);
-  const profile=player=>playerProfile(state.club,player);
-  const selected=players.find(player=>player.id===profilePlayer);
-  return '<section class="squad"><h1>Elenco</h1>'+groups.map(([label,roles])=>{
+function squadList(club,escapeText){
+  const players=roster[club];
+  return groups.map(([label,roles])=>{
     const group=players.filter(player=>roles.includes(player.roles[0]))
       .sort((a,b)=>b.level-a.level||a.name.localeCompare(b.name,'pt-BR'));
     return '<h2>'+label+'</h2><ul class="squad-list">'+group.map(player=>{
-      const {stars:rating,traits}=profile(player);
+      const {stars:rating,traits}=playerProfile(club,player);
       return '<li><button class="squad-player" data-profile="'+player.id+'" title="'+escapeText(player.name)+'">'+
         '<span class="squad-name"><small>'+player.roles[0]+'</small><strong>'+escapeText(player.name)+'</strong>'+stars(rating)+'</span>'+
         traitIcons(traits)+'<b aria-label="Overall '+player.level+'">'+player.level+'</b></button></li>';
     }).join('')+'</ul>';
-  }).join('')+'</section>'+
-  (selected?playerDialog(selected,profile(selected),totals.get(selected.id),legacyRounds,escapeText):'');
+  }).join('');
+}
+
+
+export function renderSquad(state,profilePlayer,escapeText){
+  const {club}=state;
+  const selected=roster[club].find(player=>player.id===profilePlayer);
+  const {totals,legacyRounds}=squadStatistics(state);
+  return '<section class="squad"><h1>Elenco</h1>'+squadList(club,escapeText)+'</section>'+
+    (selected?playerDialog(selected,playerProfile(club,selected),totals.get(selected.id),legacyRounds,escapeText):'');
+}
+
+export function renderSquadPreview(club,clubName,profilePlayer,escapeText){
+  const selected=roster[club].find(player=>player.id===profilePlayer);
+  return '<dialog class="game-modal squad-preview" aria-labelledby="preview-heading">'+
+    '<h2 id="preview-heading" tabindex="-1" autofocus>Elenco do '+escapeText(clubName)+'</h2>'+
+    '<div class="preview-roster" tabindex="0" aria-label="Jogadores">'+squadList(club,escapeText)+'</div>'+
+    '<div class="modal-actions"><button class="secondary" data-action="close-preview">Voltar aos clubes</button>'+
+    '<button class="primary" data-action="start-league">Começar campeonato</button></div></dialog>'+
+    (selected?playerDialog(selected,playerProfile(club,selected),null,0,escapeText):'');
 }
