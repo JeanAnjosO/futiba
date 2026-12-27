@@ -329,11 +329,12 @@ function updateRemaining(state,rng=Math.random){
   match.ag=rest.ag+played.filter(event=>event.club===match.a&&event.goal).length;
 }
 function reserves(state,live,player){
-  if(live.subbedOut.length>=substitutionLimit)return [];
+  if(!player||live.subbedOut.length>=substitutionLimit)return [];
   const role=slots(live.formation||state.formation)[live.lineup.indexOf(player.id)];
   const unavailable=playerAvailability(state.club,state.rounds);
+  const removed=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
   return roster[state.club].filter(candidate=>samePlayerGroup(candidate,role)&&!unavailable.has(candidate.id)&&
-    !live.lineup.includes(candidate.id)&&!live.subbedOut.includes(candidate.id));
+    !live.lineup.includes(candidate.id)&&!live.subbedOut.includes(candidate.id)&&!removed.has(candidate.id));
 }
 function planIncidents(state,rng){
   const incidents=[];

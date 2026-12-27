@@ -3,7 +3,7 @@ import { renderSquad, renderSquadPreview, stars, traitIcons, traitLabels } from 
 import { clubs, roster, formations } from './roster.js?v=1.27';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
-  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.27';
+  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.29';
 
 export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
@@ -26,7 +26,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
   function shortName(player){
     return player?.name||'Sem jogador';
   }
-  function pitchField(lineup,expelled=new Set(),formation=state.formation){
+  function pitchField(lineup,formation=state.formation,removed=new Set()){
     const roles=slots(formation);
     const team=roster[state.club];
     let index=roles.length;
@@ -37,18 +37,21 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
         const profile=player&&playerProfile(state.club,player);
         const traits=profile?.traits||[];
         const fit=player&&isRecommended(player,roles[slot]);
-        const red=expelled.has(lineup[slot]);
-        const injured=state.live?.events.some(event=>event.forcedOff&&event.playerId===lineup[slot]&&event.club===state.club);
-        return '<button class="pitch-player'+(player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(red?' disabled':'')+(traits.length?' title="'+escapeText(traitLabels(traits))+'"':'')+'>'+
-          '<span class="pitch-role">'+roles[slot]+(player&&!fit?' ⚠':'')+'</span><strong>'+
-          shortName(player)+'</strong><small>'+(red?(injured?'Contundido':'Expulso'):player?positionLevel(player,roles[slot]):'—')+'</small><span class="pitch-profile">'+(profile?stars(profile.stars)+traitIcons(traits):'')+'</span></button>';
+        const blocked=removed.has(lineup[slot]);
+        const vacant=state.live&&lineup[slot]===null;
+        const injured=blocked&&state.live?.events.some(event=>event.forcedOff&&event.playerId===lineup[slot]&&event.club===state.club);
+        const status=blocked?(injured?'Contundido':'🟥 Expulso'):player?positionLevel(player,roles[slot]):'—';
+        return '<button class="pitch-player'+(blocked?' blocked':vacant?' vacant':player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(traits.length?' title="'+escapeText(traitLabels(traits))+'"':'')+'>'+
+          '<span class="pitch-role">'+roles[slot]+(player&&!blocked&&!fit?' ⚠':'')+'</span><strong>'+
+          (vacant?'Vaga':shortName(player))+'</strong><small>'+status+'</small><span class="pitch-profile">'+(profile&&!blocked?stars(profile.stars)+traitIcons(traits):'')+'</span></button>';
       }).join('');
       return '<div class="pitch-line">'+markers+'</div>';
     }).join('');
     const selected=team.find(player=>player.id===lineup[selectedSlot]);
     const profile=selected&&playerProfile(state.club,selected);
     const caption=profile?.traits.length?'<p class="pitch-attributes"><strong>'+escapeText(selected.name)+'</strong> · '+traitLabels(profile.traits)+'</p>':'';
-    return '<p class="pitch-help"><small>Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>'+caption;
+    const help=state.live&&(removed.size||lineup.includes(null))?'Toque em um jogador em campo e no card bloqueado para ocupar a vaga.':'Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.';
+    return '<p class="pitch-help"><small>'+help+'</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>'+caption;
   }
   function pitchLineup(lineup){
     const roles=slots(state.formation);
@@ -72,11 +75,11 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
     return label+'<small class="club-overall"'+(id?' id="'+id+'"':'')+'>Overall '+formatOverall(value)+'</small>';
   }
   function renderTacticalPause(live){
-    const reds=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
+    const removed=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
     const player=roster[state.club].find(candidate=>candidate.id===live.lineup[selectedSlot]);
     const role=slots(live.formation)[selectedSlot];
     const options=reserves(state,live,player);
-    const control=reds.has(player.id)?'<small>Fora da partida</small>':live.subbedOut.length>=substitutionLimit?'<small>Limite de substituições atingido</small>':options.length?
+    const control=(!player||removed.has(player.id))?'<small>Escolha um jogador em campo para mover para cá</small>':live.subbedOut.length>=substitutionLimit?'<small>Limite de substituições atingido</small>':options.length?
       '<select id="pitch-sub" data-sub="'+selectedSlot+'" aria-label="Substituir '+player.name+'">'+
       option('','Escolher reserva','')+playerOptions(options,role,null)+'</select>':
       '<small>Sem reserva disponível</small>';
@@ -85,8 +88,8 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
       '<div class="row"><label for="live-formation">Formação</label><select id="live-formation">'+
       Object.keys(formations).map(f=>option(f,f,live.formation)).join('')+'</select></div>'+
       '<h3>Substituições <small>· '+live.subbedOut.length+'/'+substitutionLimit+' realizadas</small></h3>'+
-      pitchField(live.lineup,reds,live.formation)+'<div class="row player-row tactical-row"><span class="player-name"><small>'+role+'</small> '+
-      player.name+'</span><div class="player-field">'+control+'</div></div></section>';
+      pitchField(live.lineup,live.formation,removed)+'<div class="row player-row tactical-row"><span class="player-name"><small>'+role+'</small> '+
+      (player?.name||'Vaga')+'</span><div class="player-field">'+control+'</div></div></section>';
   }
   function decisionMarkup(live){
     const drama=live.penaltyDrama;
