@@ -242,7 +242,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
     const close='<button class="secondary" data-action="close-home-dialog">Fechar</button>';
     const dialogs={
       settings:['Configurações','<label class="home-speed">Velocidade padrão da partida<select id="default-speed">'+
-        [1,2,4,8].map(speed=>option(speed,speed+'×',collection.speed)).join('')+'</select></label>',close],
+        [1,2,4,8].map(speed=>option(speed,speed+'×',collection.speed)).join('')+'</select></label><label class="home-speed"><input type="checkbox" id="match-sound" '+(collection.sound!==false?'checked':'')+'> Efeitos sonoros</label>',close],
       pro:['Modo carreira','<p>Em breve no Futiba Pro. Comande seu clube por várias temporadas, negocie jogadores e monte seu elenco.</p>',close],
       leave:['Sair do Jogo rápido?','<p>O progresso deste campeonato será perdido.</p>',
         '<button autofocus class="secondary" data-action="close-home-dialog">Continuar jogando</button><button class="danger" data-action="leave-quick">Sair do campeonato</button>']

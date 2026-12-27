@@ -4,10 +4,13 @@ import { defaultLineup, availableLineup, slots, playerAvailability, updateRemain
   dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
   prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.19';
 import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.19';
-import { createView, clockLabel } from './view.js?v=1.20';
+import { createView, clockLabel } from './view.js?v=1.21';
+
+import { createMatchAudio } from './match-audio.js?v=1.21';
 
 const app=document.querySelector('#app');
 const collection=readCareers(window);
+const sound=createMatchAudio(collection.sound!==false);
 let state, page='home', quick=false, homeDialog=null;
 let tab='elenco', saved=true, timer, selectedSlot=0, swapFrom=null, deleteCareerId=null, previousScreen='';
 let profilePlayer=null, menuOpen=false, rankingTab='goals';
@@ -19,6 +22,7 @@ function currentView(){
   return createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog});
 }
 function goHome(){
+  sound.stop();
   clearTimeout(timer);
   state=undefined;
   page='home';
@@ -56,6 +60,7 @@ function beginMatch(){
   if(!live)return;
   swapFrom=null;
   state.live=live;
+  sound.play('whistle');
   save();render();scheduleTick();
 }
 function loadCareer(id){
@@ -130,14 +135,16 @@ function stopForIncident(rng=Math.random){
     const forcedOff=!reserves(state,live,player).length;
     live.events.push({minute:live.minute,club,type:'injury',player:player.name,playerId:player.id,outGames,forcedOff,
       action:'se machuca e precisa sair.'+recovery+(forcedOff?' O time fica com um a menos.':'')});
+    sound.play('injury');
     live.stoppage[live.half-1]+=2;
     if(forcedOff){
       updateRemaining(state);
-      return true;
+      return false;
     }
     live.decision={type:'injury',playerId:player.id};
   }else{
     live.events.push({minute:live.minute,club,type:'penalty',text:'Pênalti marcado!'});
+    sound.play('penalty');
     live.stoppage[live.half-1]++;
     if(club!==state.club){
       const lineup=availableLineup(state,club,clubDefaults[club].formation);
@@ -175,7 +182,10 @@ function advancePenaltyDrama(){
   const match=matchForClub(live.matches,state.club);
   live.events.push({minute:live.minute,club,type:goal?'goal':'penalty',goal,player,playerId,
     action:goal?'converte o pênalti!':outcome==='GOLEIRO PEGOU!'?'cobra, mas o goleiro pega!':'manda o pênalti pra fora!'});
-  if(goal)match[club===match.h?'hg':'ag']++;
+  if(goal){
+    match[club===match.h?'hg':'ag']++;
+    sound.play('goal');
+  }
   match.events=live.events;
   delete live.penaltyDrama;
   if(stopForIncident())return;
@@ -209,6 +219,7 @@ function resumeSecondHalf(){
   live.half=2;
   live.added=0;
   live.interval=false;
+  sound.play('whistle');
   live.paused=false;
   if(live.changed){updateRemaining(state);live.changed=false;}
   save();render();scheduleTick();
@@ -231,15 +242,23 @@ function advanceClock(){
     if(live.added>=allowance){
       if(live.half===2){finishMatch();return;}
       live.interval=true;
+      sound.play('whistle');
       save();render();
       document.querySelector('[data-action="second-half"]').focus();
       return;
     }
     live.added++;
+    const eventsBefore=live.events.length;
     playAddedMinute(state,live);
+    if(live.events.length>eventsBefore)sound.play('goal');
   }else{
     live.minute++;
-    if(live.events.some(event=>event.minute===live.minute&&event.type==='red'))updateRemaining(state);
+    const events=live.events.filter(event=>event.minute===live.minute);
+    if(events.some(event=>event.type==='goal'))sound.play('goal');
+    if(events.some(event=>event.type==='red')){
+      sound.play('red');
+      updateRemaining(state);
+    }
     if(stopForIncident())return;
   }
   save();
@@ -249,6 +268,7 @@ function advanceClock(){
 }
 function finishMatch(){
   if(!state.live)return;
+  sound.play('whistle');
   clearTimeout(timer);
   if(state.live.changed)updateRemaining(state);
   const played=matchForClub(state.live.matches,state.club);
@@ -283,6 +303,7 @@ app.addEventListener('click',event=>{
     return;
   }
   const b=event.target.closest('button'); if(!b)return;
+  if(b.dataset.action==='quick'||b.dataset.career!==undefined||b.dataset.action==='begin')sound.unlock();
   if(b.dataset.club!==undefined)start(Number(b.dataset.club));
   if(b.dataset.career!==undefined)loadCareer(b.dataset.career);
   if(b.dataset.deleteCareer!==undefined){deleteCareerId=b.dataset.deleteCareer;render();}
@@ -347,6 +368,12 @@ app.addEventListener('cancel',event=>{
 },true);
 app.addEventListener('change',event=>{
   const select=event.target;
+  if(select.id==='match-sound'){
+    collection.sound=select.checked;
+    sound.setEnabled(collection.sound);
+    writeCareers(window,collection);
+    return;
+  }
   if(select.id==='incident-choice'){app.querySelector('[data-action="confirm-incident"]').disabled=select.value==='';return;}
   if(select.dataset.setPiece){
     state.setPieces??={};
