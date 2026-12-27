@@ -1,9 +1,9 @@
-import { playerProfile } from './profiles.js?v=1.19';
-import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js?v=1.19';
-import { clubs, roster, formations } from './roster.js?v=1.19';
+import { playerProfile } from './profiles.js?v=1.24';
+import { renderSquad, stars, traitIcons, traitLabels } from './squad-view.js?v=1.24';
+import { clubs, roster, formations } from './roster.js?v=1.24';
 import { substitutionLimit, tactics, slots, isRecommended, positionLevel, playerAvailability,
   samePlayerGroup, dismissed, reserves, scheduleFor, pointsTable, sideProfile, availableLineup,
-  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.19';
+  scorers, assistLeaders, activePlayers, matchForClub } from './engine.js?v=1.24';
 
 export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
@@ -256,7 +256,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
     if(page==='home'){
       app.innerHTML='<div class="start-screen"><div class="start-top"><button class="settings-trigger" data-action="settings" aria-label="Configurações" aria-haspopup="dialog"><span aria-hidden="true">⚙</span></button></div>'+
         '<div class="start-main"><div class="start-brand"><h1>'+brand+'</h1></div>'+
-        '<div class="start-modes"><button class="start-mode start-mode-quick" data-action="quick"><span><strong>Jogo rápido</strong><small>Escolha seu clube e dispute o campeonato.</small></span><span class="mode-label">Grátis</span></button>'+
+        '<div class="start-modes"><button class="start-mode start-mode-quick" data-action="quick"><span><strong>Jogo rápido</strong><small>Escolha seu clube e dispute o campeonato com 8 times.</small></span><span class="mode-label">Grátis</span></button>'+
         '<button class="start-mode start-mode-career" data-action="pro" aria-haspopup="dialog"><span><strong>Modo carreira</strong><small>Temporadas e transferências. Em breve.</small></span><span class="mode-label">🔒 Pro</span></button></div>'+
         (collection.careers.length?'<button class="start-saves" data-action="careers">Campeonatos salvos</button>':'')+
         '</div><footer>© 2026 Futiba. Todos os direitos reservados.</footer></div>'+

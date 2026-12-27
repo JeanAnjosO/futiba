@@ -1,7 +1,7 @@
 import { scoutSeason } from './scout-data.js?v=1.16';
-import { roster } from './roster.js?v=1.19';
-import { positionLevel, squadStatistics } from './engine.js?v=1.19';
-import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.19';
+import { roster } from './roster.js?v=1.24';
+import { positionLevel, squadStatistics } from './engine.js?v=1.24';
+import { playerProfile, profileSnapshot, strengths } from './profiles.js?v=1.24';
 
 const groups=[
   ['Goleiros',['GOL']],
@@ -14,7 +14,7 @@ const feet={right:'Direito',left:'Esquerdo',both:'Ambidestro'};
 const countries={Brazil:'BR',Argentina:'AR',Colombia:'CO',Uruguay:'UY',Paraguay:'PY',
   Ecuador:'EC',Venezuela:'VE',Netherlands:'NL',Spain:'ES',Italy:'IT',France:'FR',
   England:'GB-ENG',Portugal:'PT','United States':'US',Croatia:'HR',Morocco:'MA',
-  Chile:'CL',Peru:'PE',Bolivia:'BO'};
+  Chile:'CL',Peru:'PE',Bolivia:'BO',Guinea:'GN'};
 const countryNames=new Intl.DisplayNames('pt-BR',{type:'region'});
 function flag(nationality){
   const code=countries[nationality];

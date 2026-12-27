@@ -1,5 +1,5 @@
-import { playerProfile } from './profiles.js?v=1.19';
-import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.19';
+import { playerProfile } from './profiles.js?v=1.24';
+import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.24';
 
 export function matchForClub(round,club){
   return round.find(match=>match.h===club||match.a===club);
@@ -21,8 +21,10 @@ function roundRobin(teams){
   });
   return homeAndAway(rounds);
 }
-const expandedSchedule=roundRobin(clubs.map((_,id)=>id));
-const scheduleFor=career=>career.league==='six'?expandedSchedule:legacySchedule;
+const leagueClubs={six:6,eight:8};
+const clubCount=career=>leagueClubs[career.league]??4;
+const schedules={4:legacySchedule,6:roundRobin([0,1,2,3,4,5]),8:roundRobin(clubs.map((_,id)=>id))};
+const scheduleFor=career=>schedules[clubCount(career)];
 function slots(formation){return formations[formation].flat();}
 function isRecommended(player,role){return player.roles.includes(role);}
 function samePlayerGroup(player,role){return (player.roles[0]==='GOL')===(role==='GOL');}
@@ -101,7 +103,7 @@ function availableLineup(state,club,formation,preferred=defaultLineup(club,forma
   return lineup;
 }
 function pointsTable(state){
-  const rows=clubs.slice(0,state.league==='six'?clubs.length:4).map((_,id)=>({id,p:0,j:0,v:0,e:0,d:0,gf:0,ga:0}));
+  const rows=clubs.slice(0,clubCount(state)).map((_,id)=>({id,p:0,j:0,v:0,e:0,d:0,gf:0,ga:0}));
   for(const round of state.rounds) for(const m of round){
     for(const [id,gf,ga] of [[m.h,m.hg,m.ag],[m.a,m.ag,m.hg]]){
       const r=rows[id]; r.j++; r.gf+=gf; r.ga+=ga;

@@ -1,10 +1,10 @@
-import { playerProfile } from './profiles.js?v=1.19';
-import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.19';
+import { playerProfile } from './profiles.js?v=1.24';
+import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.24';
 import { defaultLineup, availableLineup, slots, playerAvailability, updateRemaining, reserves,
   dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
-  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.19';
-import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.19';
-import { createView, clockLabel } from './view.js?v=1.21';
+  prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.24';
+import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.24';
+import { createView, clockLabel } from './view.js?v=1.24';
 
 import { createMatchAudio } from './match-audio.js?v=1.23';
 
@@ -76,7 +76,7 @@ function loadCareer(id){
 }
 function start(club){
   if(!clubs[club]||page!=='clubs')return;
-  state={club,league:'six',positionSchema:1,rosterRevision:1,formation:clubDefaults[club].formation,
+  state={club,league:'eight',positionSchema:1,rosterRevision:1,formation:clubDefaults[club].formation,
     tactic:'Equilibrada',lineup:defaultLineup(club),rounds:[]};
   page='game';
   quick=true;

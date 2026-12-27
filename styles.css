@@ -234,3 +234,6 @@ html:has(.career-drawer[open],.squad-modal[open]),body:has(.career-drawer[open],
 .start-screen footer { color: var(--dim); font-size: 12px; text-align: center; padding-bottom: env(safe-area-inset-bottom); }
 .home-speed { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 @media (max-width: 450px) { .start-screen { min-height: calc(100svh - 24px); } }
+
+.badge.club-6{--club:#171717;--club-ink:#fff}
+.badge.club-7{--club:#791534;--club-ink:#fff}

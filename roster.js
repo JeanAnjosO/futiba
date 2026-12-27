@@ -1,4 +1,5 @@
-import { playerProfile } from './profiles.js?v=1.19';
+import { expansion2026 } from './expansion-2026.js?v=1.24';
+import { playerProfile } from './profiles.js?v=1.24';
 import { pilotRatings, marketRating, reviewOverall } from './ratings.js?v=1.16';
 
 const clubs = [
@@ -7,7 +8,9 @@ const clubs = [
   {name:'Corinthians',short:'COR',city:'São Paulo',uf:'SP',stadium:'Neo Química Arena',level:73},
   {name:'Palmeiras',short:'PAL',city:'São Paulo',uf:'SP',stadium:'Nubank Parque',level:73},
   {name:'Athletico-PR',short:'CAP',city:'Curitiba',uf:'PR',stadium:'Arena da Baixada'},
-  {name:'Santos',short:'SAN',city:'Santos',uf:'SP',stadium:'Vila Belmiro'}
+  {name:'Santos',short:'SAN',city:'Santos',uf:'SP',stadium:'Vila Belmiro'},
+  {name:'Atlético-MG',short:'CAM',city:'Belo Horizonte',uf:'MG',stadium:'Arena MRV'},
+  {name:'Fluminense',short:'FLU',city:'Rio de Janeiro',uf:'RJ',stadium:'Maracanã'}
 ];
 const positions = ['GOL','LD','LE','ZAG','VOL','MC','ME','MD','MEI','PE','PD','ATA'];
 // Ordem dos nomes por posição define a escalação inicial e os níveis do simulador.
@@ -154,7 +157,7 @@ const roster = squads2026.map((squad,club) => squad.flatMap((names,position) =>
     name:({Vina:'Matías Viña',Guilherme:'Gui Negão','João Pedro':'João Pedro Tchoca'})[name]||name,
     level:ratings2026[club][position][index]
   }))
-).concat(rosterAdditions[club].map((player,index)=>({...player,id:500+index})))).concat(addedClubs2026);
+).concat(rosterAdditions[club].map((player,index)=>({...player,id:500+index})))).concat(addedClubs2026,expansion2026.map(team=>team.map(({id,name,roles,level})=>({id,name,roles,level}))));
 // Vínculos do recorte 2026-12-25, conferidos no registro de atletas por clube.
 // Uma súmula com as duas equipes apenas indica participação no jogo. Valide a identidade
 // no registro do clube ou em uma fonte de contratação antes de incluir o jogador.
@@ -168,7 +171,9 @@ const membershipSources=[
 ];
 membershipSources.push(
   'https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20052',
-  'https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20008'
+  'https://www.cbf.com.br/futebol-brasileiro/times/campeonato-brasileiro/serie-a/2026/20008',
+  'https://atletico.com.br/futebol/masculino/elenco/',
+  'https://fluminense.com.br/o-time/futebol/profissional'
 );
 const rosterMembership=[
   ["CAP",0,"Mycael","Mycael Pontes Moreira",5],
@@ -354,9 +359,14 @@ const rosterMembership=[
   ["PAL",305,"Fabiano","Fabiano Rodrigues Pereira",3],
   ["PAL",306,"Heittor","Heittor Vinicius da Silva Nunes",3]
 ];
+// Os dois clubes usam IDs Transfermarkt para cruzar biografia e ficha de scout.
+const expansionOffset=clubs.length-expansion2026.length;
+rosterMembership.push(...expansion2026.flatMap((team,index)=>team.map(player=>
+  [clubs[expansionOffset+index].short,player.id,player.name,player.identity,7+index])));
 function validateRoster(teams=roster,memberships=rosterMembership){
   const identities=new Set();
   const byClubId=new Map();
+  const providerIds=new Map();
   for(const [club,id,name,identity,source] of memberships){
     const key=club+':'+id;
     const person=identity.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
@@ -375,6 +385,16 @@ function validateRoster(teams=roster,memberships=rosterMembership){
         throw Error('Jogador sem vínculo confirmado: '+club+' / '+player.name);
       }
       byClubId.delete(key);
+      const {source,scout}=playerProfile(index,player);
+      const transfermarktId=source?.match(/\/spieler\/(\d+)/)?.[1];
+      for(const [provider,id] of [['transfermarkt',transfermarktId],['fotmob',scout?.sourceId]]){
+        if(!id)continue;
+        const providerKey=provider+':'+id;
+        if(providerIds.has(providerKey)&&(index>=expansionOffset||providerIds.get(providerKey)>=expansionOffset)){
+          throw Error('Perfil de atleta duplicado: '+club+' / '+player.name);
+        }
+        providerIds.set(providerKey,index);
+      }
     }
   }
   if(teams.length!==clubs.length||byClubId.size)throw Error('Vínculos sem jogador correspondente no elenco.');
@@ -399,7 +419,9 @@ const clubDefaults=[
   {formation:'4-3-3',names:['Hugo Souza','Matheuzinho','João Pedro Tchoca','Gustavo Henrique','Fabrizio Angileri','Raniele','Breno Bidon','Rodrigo Garro','Kaio César','Yuri Alberto','Matheus Bidu']},
   {formation:'3-4-3',names:['Carlos Miguel','Alexander Barboza','Gustavo Gómez','Murilo','Agustín Giay','Marlon Freitas','Lucas Evangelista','Arthur Gabriel','Jhon Arias','Flaco López','Ramón Sosa']},
   {formation:'3-4-2-1',names:['Mycael','João Dantas','Felipe Aguirre','Lucas Esquivel','Gastón Benavídez','Jadson','João Cruz','Steven Mendoza','Kerwin Vargas','Bruno Zapelli','Kevin Viveros']},
-  {formation:'4-2-3-1',names:['Diógenes','Rodinei','João Ananias','Willian Arão','Luan Peres','Gustavinho','Arthur Melo','Gabriel Bontempo','Neymar','Everton Cebolinha','Gabigol']}
+  {formation:'4-2-3-1',names:['Diógenes','Rodinei','João Ananias','Willian Arão','Luan Peres','Gustavinho','Arthur Melo','Gabriel Bontempo','Neymar','Everton Cebolinha','Gabigol']},
+  {formation:'4-4-2',names:['Everson','Natanael','Ruan Tressoldi','Vitão','Renan Lodi','Igor Gomes','Alan Franco','Fred','Bernard','Tomás Cuello','Thiago Borbas']},
+  {formation:'4-2-3-1',names:['Fábio','Guga','Thiago Silva','Ignácio','Renê','Martinelli','Hércules','Agustín Canobbio','Luciano Acosta','Jefferson Savarino','Hulk']}
 ];
 const startingRoles=[
   {},
@@ -418,17 +440,18 @@ for(const [club,roles] of startingRoles.entries()){
 
 const marketPeers=roster.flatMap((team,club)=>team.map(player=>{
   const profile=playerProfile(club,player);
-  return {role:player.roles[0],age:profile.age??Infinity,value:profile.marketValue};
+  return {club,role:player.roles[0],age:profile.age??Infinity,value:profile.marketValue};
 }));
 
+const legacyMarketPeers=marketPeers.filter(peer=>peer.club<expansionOffset);
 for(const [club,team] of roster.entries()){
   for(const player of team){
     const pilot=pilotRatings[club]?.[player.name];
     const profile=playerProfile(club,player);
-    if(pilot===undefined&&(!profile.scout||!Object.keys(profile.scout.blocks).length))continue;
+    if(club<expansionOffset&&pilot===undefined&&(!profile.scout||!Object.keys(profile.scout.blocks).length))continue;
     const role=player.roles[0];
-    const market=marketRating(role,profile.age,profile.marketValue,marketPeers);
-    player.level=reviewOverall(role,profile.scout,market,pilot??player.level,pilot!==undefined);
+    const market=marketRating(role,profile.age,profile.marketValue,club<expansionOffset?legacyMarketPeers:marketPeers);
+    player.level=reviewOverall(role,profile.scout,market,pilot??player.level,pilot!==undefined||club>=expansionOffset);
   }
 }
 
