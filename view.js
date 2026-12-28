@@ -9,7 +9,7 @@ export function clockLabel(live){
   return live.minute+(live.added?'+'+live.added:'')+'′';
 }
 
-export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog,previewClub}){
+export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog,previewClub,swapFrom}){
   function escapeText(value){
     return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   }
@@ -39,7 +39,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
         const fit=player&&isRecommended(player,roles[slot]);
         const red=expelled.has(lineup[slot]);
         const injured=state.live?.events.some(event=>event.forcedOff&&event.playerId===lineup[slot]&&event.club===state.club);
-        return '<button class="pitch-player'+(red?' blocked':player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===selectedSlot)+'"'+(traits.length?' title="'+escapeText(traitLabels(traits))+'"':'')+'>'+
+        return '<button class="pitch-player'+(red?' blocked':player&&!fit?' out-of-position':'')+'" data-pitch="'+slot+'" aria-pressed="'+(slot===swapFrom)+'"'+(traits.length?' title="'+escapeText(traitLabels(traits))+'"':'')+'>'+
           '<span class="pitch-role">'+roles[slot]+(player&&!fit&&!red?' ⚠':'')+'</span><strong>'+
           shortName(player)+'</strong><small>'+(red?(injured?'Contundido':'🟥 Expulso'):player?positionLevel(player,roles[slot]):'—')+'</small><span class="pitch-profile">'+(profile&&!red?stars(profile.stars)+traitIcons(traits):'')+'</span></button>';
       }).join('');
@@ -51,20 +51,38 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
     const help=expelled.size?'Toque no card vermelho e em um jogador de linha para ocupar a vaga.':'Toque em dois jogadores para trocar as posições. Para usar o banco, selecione um jogador.';
     return '<p class="pitch-help"><small>'+help+'</small></p><div class="pitch" aria-label="Campo de escalação">'+field+'</div>'+caption;
   }
-  function pitchLineup(lineup){
-    const roles=slots(state.formation);
-    const team=roster[state.club];
-    const role=roles[selectedSlot];
-    const selected=team.find(player=>player.id===lineup[selectedSlot]);
+  const benchRoles=['GOL','LD','LE','ZAG','VOL','MC','ME','MD','MEI','PE','PD','ATA'];
+  function bench(lineup,formation,live,removed=new Set()){
+    const role=swapFrom===null?null:slots(formation)[swapFrom];
+    const outgoing=swapFrom===null?null:roster[state.club].find(p=>p.id===lineup[swapFrom]);
     const unavailable=playerAvailability(state.club,state.rounds);
-    const candidates=team.filter(player=>samePlayerGroup(player,role)&&!unavailable.has(player.id)&&
-      (!lineup.includes(player.id)||player.id===selected?.id));
+    const pool=roster[state.club].filter(player=>!lineup.includes(player.id)&&!unavailable.has(player.id)&&
+      !live?.subbedOut.includes(player.id)&&!removed.has(player.id))
+      .sort((a,b)=>benchRoles.indexOf(a.roles[0])-benchRoles.indexOf(b.roles[0])||b.level-a.level||
+        a.name.localeCompare(b.name,'pt-BR'));
+    const limit=live&&live.subbedOut.length>=substitutionLimit;
+    const ready=role&&!limit&&(live?outgoing&&!removed.has(outgoing.id):true);
+    const cards=pool.map(player=>{
+      const fits=ready&&samePlayerGroup(player,role);
+      const recommended=fits&&isRecommended(player,role);
+      const profile=playerProfile(state.club,player);
+      return '<button class="pitch-player reserve-card'+(recommended?' recommended':'')+'" data-reserve="'+player.id+'"'+
+        (!fits?' disabled':'')+' aria-label="'+escapeText(player.name)+' · '+player.roles[0]+' · Overall '+player.level+
+        (recommended?' · Recomendado':'')+(profile.traits.length?' · '+escapeText(traitLabels(profile.traits)):'')+'">'+
+        '<span class="pitch-role">'+player.roles[0]+'</span><strong>'+escapeText(player.name)+'</strong><small>'+player.level+
+        '</small><span class="pitch-profile">'+stars(profile.stars)+traitIcons(profile.traits)+'</span></button>';
+    }).join('');
+    const help=limit?'Limite de substituições atingido':ready?'Escolha quem entra no lugar de '+escapeText(outgoing?.name||'quem saiu'):
+      'Toque em um jogador do campinho para escolher quem sai.';
+    return '<div class="bench"><h3>Banco de reservas'+(live?' <small>· '+live.subbedOut.length+'/'+substitutionLimit+' substituições</small>':'')+
+      '</h3><p class="bench-help">'+help+'</p><div class="bench-cards">'+cards+'</div></div>';
+  }
+  function pitchLineup(lineup){
+    const team=roster[state.club];
+    const unavailable=playerAvailability(state.club,state.rounds);
     const absences=[...unavailable].map(([id,reason])=>'<li><strong>'+team.find(player=>player.id===id).name+
       '</strong> · '+reason+'</li>').join('');
-    return pitchField(lineup)+'<div class="row player-row"><label for="pitch-select">'+role+'</label><div class="player-field">'+
-      '<select id="pitch-select" data-slot="'+selectedSlot+'" aria-label="Titular na posição '+role+'">'+
-      (selected?'':option('','Sem jogador disponível',''))+playerOptions(candidates,role,selected?.id)+'</select>'+
-      '</div></div>'+
+    return pitchField(lineup)+bench(lineup,state.formation)+
       (absences?'<details class="absences"><summary>Desfalques · '+unavailable.size+'</summary><ul>'+absences+'</ul></details>':'');
   }
   function formatOverall(value){return String(Math.round(value));}
@@ -74,20 +92,16 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
   }
   function renderTacticalPause(live){
     const reds=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
-    const player=roster[state.club].find(candidate=>candidate.id===live.lineup[selectedSlot]);
-    const role=slots(live.formation)[selectedSlot];
-    const options=reserves(state,live,player);
-    const control=(!player||reds.has(player.id))?'<small>Escolha um jogador em campo para ocupar a vaga</small>':live.subbedOut.length>=substitutionLimit?'<small>Limite de substituições atingido</small>':options.length?
-      '<select id="pitch-sub" data-sub="'+selectedSlot+'" aria-label="Substituir '+player.name+'">'+
-      option('','Escolher reserva','')+playerOptions(options,role,null)+'</select>':
-      '<small>Sem reserva disponível</small>';
-    return '<section><h2>'+(live.interval?'Intervalo':'Pausa tática')+'</h2><div class="row"><label for="live-tactic">Postura</label><select id="live-tactic">'+
-      Object.keys(tactics).map(t=>option(t,t,live.tactic)).join('')+'</select></div>'+
-      '<div class="row"><label for="live-formation">Formação</label><select id="live-formation">'+
-      Object.keys(formations).map(f=>option(f,f,live.formation)).join('')+'</select></div>'+
-      '<h3>Substituições <small>· '+live.subbedOut.length+'/'+substitutionLimit+' realizadas</small></h3>'+
-      pitchField(live.lineup,reds,live.formation)+'<div class="row player-row tactical-row"><span class="player-name"><small>'+role+'</small> '+
-      (player?.name||'Vaga')+'</span><div class="player-field">'+control+'</div></div></section>';
+    return '<section class="setup-plan"><h2>'+(live.interval?'Intervalo':'Pausa tática')+'</h2>'+
+      tacticFields(live.formation,live.tactic,'live-')+'</section>'+
+      '<section class="setup-pitch"><h2>Time em campo</h2>'+
+      pitchField(live.lineup,reds,live.formation)+bench(live.lineup,live.formation,live,reds)+'</section>';
+  }
+  function tacticFields(formation,tactic,prefix='',extras=''){
+    return '<div class="setup-fields"><div class="row"><label for="'+prefix+'formation">Formação</label><select id="'+prefix+'formation">'+
+      Object.keys(formations).map(f=>option(f,f,formation)).join('')+'</select></div>'+
+      '<div class="row"><label for="'+prefix+'tactic">Postura</label><select id="'+prefix+'tactic">'+
+      Object.keys(tactics).map(t=>option(t,t,tactic)).join('')+'</select></div>'+extras+'</div>';
   }
   function decisionMarkup(live){
     const drama=live.penaltyDrama;
@@ -246,14 +260,14 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
   function renderHomeDialog(){
     const close='<button class="secondary" data-action="close-home-dialog">Fechar</button>';
     const dialogs={
-      settings:['Configurações','<label class="home-speed">Velocidade padrão da partida<select id="default-speed">'+
-        [1,2,4,8].map(speed=>option(speed,speed+'×',collection.speed)).join('')+'</select></label><label class="home-speed"><input type="checkbox" id="match-sound" '+(collection.sound!==false?'checked':'')+'> Efeitos sonoros</label>',close],
+      settings:['Configurações','<div class="settings-options"><label class="settings-row" for="default-speed"><span>Velocidade padrão da partida</span><select id="default-speed">'+
+        [1,2,4,8].map(speed=>option(speed,speed+'×',collection.speed)).join('')+'</select></label><label class="settings-row sound-setting"><span>Efeitos sonoros</span><input type="checkbox" role="switch" id="match-sound" '+(collection.sound!==false?'checked':'')+'><span class="switch-track" aria-hidden="true"></span></label></div>',close],
       pro:['Modo carreira','<p>Em breve no Futiba Pro. Comande seu clube por várias temporadas, negocie jogadores e monte seu elenco.</p>',close],
       leave:['Sair do Jogo rápido?','<p>O progresso deste campeonato será perdido.</p>',
         '<button autofocus class="secondary" data-action="close-home-dialog">Continuar jogando</button><button class="danger" data-action="leave-quick">Sair do campeonato</button>']
     };
     const [title,body,actions]=dialogs[homeDialog];
-    return '<dialog class="game-modal" aria-labelledby="home-dialog-title"><h2 id="home-dialog-title">'+title+'</h2>'+
+    return '<dialog class="game-modal" aria-labelledby="home-dialog-title"><h2 id="home-dialog-title"'+(homeDialog==='settings'?' tabindex="-1" autofocus':'')+'>'+title+'</h2>'+
       body+'<div class="modal-actions">'+actions+'</div></dialog>';
   }
 
@@ -289,7 +303,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
       return;
     }
     if(page==='clubs'){
-      app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>'<button aria-haspopup="dialog" data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+'</section>';
+      app.innerHTML=header+'<section aria-label="Clubes"><h1>Escolha seu time, professor</h1><div class="picker">'+clubs.map((c,i)=>({c,i})).sort((a,b)=>a.c.name.localeCompare(b.c.name,'pt-BR')).map(({c,i})=>'<button aria-haspopup="dialog" data-club="'+i+'">'+'<div>'+clubLabel(i)+'<small class="club-overall">Overall '+formatOverall(sideProfile(state,i,null,[],true).overall)+'</small></div><small class="club-location">'+c.stadium+'<br>'+c.city+' – '+c.uf+'</small></button>').join('')+'</div>'+'</section>';
       if(previewClub!==null)app.insertAdjacentHTML('beforeend',
         renderSquadPreview(previewClub,clubs[previewClub].name,profilePlayer,escapeText));
       if(modal)app.insertAdjacentHTML('beforeend',modal);
@@ -315,7 +329,7 @@ export function createView(app,{state,collection,tab,saved,selectedSlot,deleteCa
       const lineup=availableLineup(state,state.club,state.formation,state.lineup);
       const upcoming=next?'<section class="hero live-board upcoming-board"><div class="live-match-meta"><h1>Próxima partida</h1><small>Rodada '+(round+1)+' de '+schedule.length+'</small></div><div class="clubs"><div>'+overallMarkup(next[0],sideProfile(state,next[0],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[0])+1)+'</div><b class="score">×</b><div>'+overallMarkup(next[1],sideProfile(state,next[1],lineup,[]).overall,null,rows.findIndex(row=>row.id===next[1])+1)+'</div></div></section>':'';
       const returnToHome=!round?'<div class="screen-back"><button class="secondary" data-action="switch">Voltar à escolha de clube</button></div>':'';
-      content=upcoming+'<section class="setup-plan"><h2>Plano de jogo</h2><div class="setup-fields"><div class="row"><label for="formation">Formação</label><select id="formation">'+Object.keys(formations).map(f=>option(f,f,state.formation)).join('')+'</select></div><div class="row"><label for="tactic">Postura</label><select id="tactic">'+Object.keys(tactics).map(t=>option(t,t,state.tactic)).join('')+'</select></div>'+setPieceFields(lineup)+'</div></section><details class="setup-pitch" open><summary><strong>Time que vai a campo</strong> <small>· Overall em campo '+formatOverall(sideProfile(state,state.club,lineup,[]).overall)+'</small></summary>'+pitchLineup(lineup)+'</details><div class="kickoff">'+(next?'<button class="primary" data-action="begin" '+(lineup.includes(null)?'disabled':'')+'>Começar partida</button>':'<button class="primary" data-action="replay">Novo Jogo rápido</button>')+'</div>'+returnToHome;
+      content=upcoming+'<section class="setup-plan"><h2>Plano de jogo</h2>'+tacticFields(state.formation,state.tactic,'',setPieceFields(lineup))+'</section><details class="setup-pitch" open><summary><strong>Time que vai a campo</strong> <small>· Overall em campo '+formatOverall(sideProfile(state,state.club,lineup,[]).overall)+'</small></summary>'+pitchLineup(lineup)+'</details><div class="kickoff">'+(next?'<button class="primary" data-action="begin" '+(lineup.includes(null)?'disabled':'')+'>Começar partida</button>':'<button class="primary" data-action="replay">Novo Jogo rápido</button>')+'</div>'+returnToHome;
     }else if(tab==='plantel'){
       content=renderSquad(state,profilePlayer,escapeText);
     }else if(tab==='artilharia'){

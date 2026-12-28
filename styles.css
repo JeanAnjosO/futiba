@@ -286,3 +286,30 @@ html:has(.squad-preview[open]),body:has(.squad-preview[open]){
 .pitch-player.blocked{background:#251b1b;border-color:#ae5e5e;color:var(--dim)}
 .pitch-player.blocked small,.pitch-player.blocked .pitch-role{color:#ffadad}
 .pitch-player.blocked[aria-pressed=true]{border-color:#ffc0c0}
+
+.settings-options{display:grid;gap:10px;margin-top:16px}
+.settings-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px;padding:8px 12px;border:1px solid var(--line);border-radius:12px}
+.settings-row select{width:auto;min-width:60px;margin:0}
+.sound-setting{cursor:pointer}
+.sound-setting input{position:absolute;right:12px;width:50px;height:34px;margin:0;opacity:0}
+.switch-track{display:flex;align-items:center;justify-content:flex-end;border:1px solid var(--line);border-radius:20px;width:50px;height:30px;padding:4px;background:#22332c;font-size:9px;font-weight:700}
+.switch-track::before{content:'';position:absolute;right:41px;width:15px;height:15px;border-radius:50%;background:currentColor;transition:transform .15s}
+.switch-track::after{content:'OFF'}
+.sound-setting input:checked+.switch-track{justify-content:flex-start;background:var(--green);color:#162012}
+.sound-setting input:checked+.switch-track::before{transform:translateX(19px)}
+.sound-setting input:checked+.switch-track::after{content:'ON'}
+.sound-setting input:focus-visible+.switch-track{outline:2px solid var(--green);outline-offset:3px}
+
+.upcoming-board .ranked-club{position:relative;grid-template-columns:minmax(0,1fr);justify-items:center}
+.upcoming-board .ranked-club>small{position:absolute;top:5px;inset-inline-start:2px}
+.upcoming-board .clubs>div:last-child .ranked-club>small{inset-inline:auto 2px}
+.upcoming-board .ranked-club>strong{grid-column:auto;white-space:normal}
+
+.bench{margin-top:12px}
+.bench h3{margin:0;font-size:16px}
+.bench-help{margin:4px 0 8px;font-size:12px}
+.bench-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}
+.reserve-card{width:100%;text-align:center}
+.reserve-card:disabled{opacity:1;cursor:default}
+.reserve-card:disabled .pitch-role{color:var(--green)}
+.reserve-card.recommended{border:2px solid #f8d759}

@@ -1,10 +1,10 @@
 import { playerProfile } from './profiles.js?v=1.27';
 import { clubs, roster, formations, clubDefaults } from './roster.js?v=1.27';
 import { defaultLineup, availableLineup, slots, playerAvailability, updateRemaining, reserves,
-  dismissed, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
+  dismissed, samePlayerGroup, activePlayers, playAddedMinute, matchStats, matchForClub, fitLineup,
   prepareLiveSettings, createLiveMatch, penaltyOutcome, recordAppearances } from './engine.js?v=1.31';
 import { readCareers, writeCareers, repairRosterSaves, restorePositions } from './storage.js?v=1.27';
-import { createView, clockLabel } from './view.js?v=1.31';
+import { createView, clockLabel } from './view.js?v=1.32';
 
 import { createMatchAudio } from './match-audio.js?v=1.23';
 
@@ -19,7 +19,7 @@ function save(){
   if(!quick)saved=writeCareers(window,collection);
 }
 function currentView(){
-  return createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog,previewClub});
+  return createView(app,{state,collection,tab,saved,selectedSlot,deleteCareerId,profilePlayer,menuOpen,rankingTab,page,quick,homeDialog,previewClub,swapFrom});
 }
 function goHome(){
   sound.stop();
@@ -139,6 +139,37 @@ function pickSlot(target){
   selectedSlot=target;
   render();
   focusPitchMarker();
+}
+function pickReserve(id){
+  if(swapFrom===null)return;
+  const index=swapFrom;
+  const live=state.live;
+  const team=roster[state.club];
+  if(live){
+    if(!live.paused&&!live.interval)return;
+    const outgoing=live.lineup[index];
+    const player=team.find(candidate=>candidate.id===outgoing);
+    const removed=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
+    if(removed.has(outgoing)||!reserves(state,live,player).some(candidate=>candidate.id===id))return;
+    live.lineup[index]=id;
+    live.subbedOut.push(outgoing);
+    live.changed=true;
+    if(!live.interval)live.stoppage[live.half-1]++;
+  }else{
+    const lineup=availableLineup(state,state.club,state.formation,state.lineup);
+    const player=team.find(candidate=>candidate.id===id);
+    const role=slots(state.formation)[index];
+    const unavailable=playerAvailability(state.club,state.rounds);
+    if(!player||!samePlayerGroup(player,role)||unavailable.has(id)||lineup.includes(id))return;
+    const starter=state.lineup[index];
+    if(unavailable.has(starter)){
+      state.roundCovers??={};
+      state.roundCovers[starter]=id;
+    }else state.lineup[index]=id;
+  }
+  swapFrom=null;
+  selectedSlot=index;
+  save();render();focusPitchMarker();
 }
 function stopForIncident(rng=Math.random){
   const live=state.live;
@@ -324,7 +355,7 @@ function render(){
     app.querySelector('.squad-modal')?.showModal();
   }
 }
-function focusPitchMarker(){app.querySelector('.pitch-player[aria-pressed="true"]')?.focus({preventScroll:true});}
+function focusPitchMarker(){app.querySelector('[data-pitch="'+selectedSlot+'"]')?.focus({preventScroll:true});}
 app.addEventListener('click',event=>{
   if(event.target.matches?.('.career-drawer')){
     const {left,right,top,bottom}=event.target.getBoundingClientRect();
@@ -361,6 +392,7 @@ app.addEventListener('click',event=>{
   if(b.dataset.tab){tab=b.dataset.tab;closeMenu();}
   if(b.dataset.ranking)selectRanking(b.dataset.ranking);
   if(b.dataset.pitch!==undefined)pickSlot(Number(b.dataset.pitch));
+  if(b.dataset.reserve!==undefined)pickReserve(Number(b.dataset.reserve));
 
   if(b.dataset.action==='begin'){beginMatch();document.querySelector('[data-action="pause"]')?.focus({preventScroll:true});}
   if(b.dataset.action==='pause')togglePause();
@@ -418,12 +450,12 @@ app.addEventListener('change',event=>{
   }
   if(select.id==='default-speed'){updateSpeed(Number(select.value));return;}
   if(select.id==='speed'){state.live.speed=Number(select.value);updateSpeed(state.live.speed);save();scheduleTick();return;}
-  if(select.id==='live-tactic'||select.id==='live-formation'||select.dataset.sub!==undefined){
+  if(select.id==='live-tactic'||select.id==='live-formation'){
     const live=state.live;
     if(!live||(!live.paused&&!live.interval))return;
     if(select.id==='live-tactic'){
       live.tactic=select.value;
-    }else if(select.id==='live-formation'){
+    }else{
       if(!formations[select.value])return;
       swapFrom=null;
       live.formation=select.value;
@@ -432,16 +464,6 @@ app.addEventListener('change',event=>{
       const markers=formerLineup.filter(id=>removed.has(id));
       live.lineup=fitLineup(state.club,live.formation,formerLineup.filter(id=>!removed.has(id)));
       live.lineup=live.lineup.map(id=>id??markers.shift()??null);
-    }else{
-      const index=Number(select.dataset.sub);
-      const outgoing=live.lineup[index];
-      const player=roster[state.club].find(candidate=>candidate.id===outgoing);
-      const incoming=Number(select.value);
-      const reds=dismissed(state.club,live.events.filter(event=>event.minute<=live.minute));
-      if(select.value===''||!player||reds.has(outgoing)||!reserves(state,live,player).some(candidate=>candidate.id===incoming))return;
-      live.lineup[index]=incoming;
-      live.subbedOut.push(outgoing);
-      if(!live.interval)live.stoppage[live.half-1]++;
     }
     swapFrom=null;
     live.changed=true;
@@ -457,19 +479,7 @@ app.addEventListener('change',event=>{
     state.lineup=fitLineup(state.club,state.formation,state.lineup);
   }
   if(select.id==='tactic')state.tactic=select.value;
-  if(select.dataset.slot!==undefined){
-    const index=Number(select.dataset.slot), id=Number(select.value);
-    const lineup=availableLineup(state,state.club,state.formation,state.lineup);
-    if(select.value===''||playerAvailability(state.club,state.rounds).has(id)||lineup.some((player,slot)=>player===id&&slot!==index))return;
-    const starter=state.lineup[index];
-    if(playerAvailability(state.club,state.rounds).has(starter)){
-      state.roundCovers??={};
-      state.roundCovers[starter]=id;
-    }else{state.lineup[index]=id;}
-  }
-  if(select.dataset.slot!==undefined)swapFrom=null;
   save();render();
-  if(select.dataset.slot!==undefined)focusPitchMarker();
 });
 
 const repaired=repairRosterSaves(collection);
